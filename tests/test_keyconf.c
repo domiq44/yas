@@ -125,6 +125,45 @@ TEST(test_load_escape_quit) {
   setenv("HOME", old_home, 1);
 }
 
+/* test_create_default: creer un yas.cfg par défaut s'il est absent. */
+TEST(test_create_default) {
+  /* Given un HOME temporaire sans yas.cfg */
+  char tmpdir[1024];
+  snprintf(tmpdir, sizeof(tmpdir), "/tmp/yas_test_%d_default", getpid());
+  mkdir(tmpdir, 0700);
+  char old_home[1024];
+  getcwd(old_home, sizeof(old_home));
+  setenv("HOME", tmpdir, 1);
+  char path[1024];
+  snprintf(path, sizeof path, "%s/.config/yas/yas.cfg", tmpdir);
+
+  /* When on crée le défaut */
+  int rc = keyconf_create_default();
+
+  /* Then le fichier existe et contient les touches par défaut */
+  CHECK_INT(rc, 0);
+  FILE *f = fopen(path, "r");
+  CHECK(f != NULL);
+  char buf[4096];
+  size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+  buf[n] = '\0';
+  fclose(f);
+  CHECK(strstr(buf, "sort_name = F7") != NULL);
+  CHECK(strstr(buf, "sort_ext  = F8") != NULL);
+  CHECK(strstr(buf, "sort_size = F9") != NULL);
+  CHECK(strstr(buf, "sort_date = F10") != NULL);
+  CHECK(strstr(buf, "toggle_hex = Alt+H") != NULL);
+  CHECK(strstr(buf, "toggle_text = Alt+T") != NULL);
+  CHECK(strstr(buf, "quit = ESC") != NULL);
+
+  /* Then créer à nouveau ne fait pas d'erreur (fichier existant) */
+  int rc2 = keyconf_create_default();
+  CHECK_INT(rc2, 0);
+
+  /* Cleanup */
+  setenv("HOME", old_home, 1);
+}
+
 /* test_load_missing: fichier absent ne fait pas planter. */
 TEST(test_load_missing) {
   /* Given un HOME temporaire sans yas.cfg */
@@ -178,6 +217,7 @@ int main(void) {
   RUN(test_load_sort_date);
   RUN(test_load_fkey);
   RUN(test_load_escape_quit);
+  RUN(test_create_default);
   RUN(test_load_missing);
   RUN(test_load_csi_sequence);
   TEST_MAIN();

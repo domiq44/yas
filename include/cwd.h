@@ -31,4 +31,8 @@ int cwd_load_win_size(int *rows, int *cols);
  * Returns 0 on success, -1 on error. */
 int cwd_save_win_size(int rows, int cols);
 
+/* cwd_ensure_config_dir: create ~/.config/yas if it doesn't exist.
+ * Returns 0 on success, -1 on error. */
+int cwd_ensure_config_dir(void);
+
 #endif /* CWD_H */

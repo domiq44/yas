@@ -41,4 +41,9 @@ KeyAction keyconf_lookup_escape(const KeyMap *km);
  * ou KEYACT_NONE si non redefinie. */
 KeyAction keyconf_lookup_csi(const KeyMap *km, const char *seq);
 
+/* keyconf_create_default: ecrire un yas.cfg par défaut avec toutes les
+ * touches documentées (tri, viewer texte/hex, quit) si le fichier
+ * n'existe pas encore. Retourne 0 si succes, -1 sinon. */
+int keyconf_create_default(void);
+
 #endif /* KEYCONF_H */

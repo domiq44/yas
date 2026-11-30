@@ -27,7 +27,7 @@ static int cwd_config_path(char *buf, size_t n)
 }
 
 /* cwd_ensure_config_dir: create ~/.config/yas if it doesn't exist. */
-static int cwd_ensure_config_dir(void)
+int cwd_ensure_config_dir(void)
 {
     char path[1024];
     const char *home = getenv("HOME");

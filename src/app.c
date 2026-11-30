@@ -440,6 +440,7 @@ int app_run(const char *dir) {
 
   /* Chargement du mapping de touches (yas.cfg, sans ncurses). */
   keyconf_defaults(&app.keymap);
+  keyconf_create_default(); /* crée yas.cfg par défaut s'il est absent */
   keyconf_load(&app.keymap);
 
   if (!getcwd(app.curdir, sizeof(app.curdir))) {

@@ -5,6 +5,7 @@
  * @date    2026-11-30
  */
 #include "keyconf.h"
+#include "cwd.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,6 +52,17 @@ static int parse_key_value(const char *val, int *ch, int *fn,
     if (strlen(val) == 1) {
         *ch = (unsigned char)val[0];
         return 1;
+    }
+    /* Alt+X => sequence post-ESC "X" (ESC suivi de la lettre X). */
+    if (strlen(val) >= 4 && ((val[0] == 'A' && val[1] == 'l' && val[2] == 't') ||
+                             (val[0] == 'a' && val[1] == 'l' && val[2] == 't')) &&
+        val[3] == '+') {
+        size_t len = strlen(val + 4);
+        if (len == 1 && len < csi_size) {
+            csi_buf[0] = val[4];
+            csi_buf[1] = '\0';
+            return 4;
+        }
     }
     return 0;
 }
@@ -132,6 +144,10 @@ int keyconf_load(KeyMap *km) {
             act = KEYACT_SORT_SIZE;
         else if (strcmp(name, "sort_date") == 0)
             act = KEYACT_SORT_DATE;
+        else if (strcmp(name, "toggle_hex") == 0)
+            act = KEYACT_HEX;
+        else if (strcmp(name, "toggle_text") == 0)
+            act = KEYACT_TEXT;
         else if (strcmp(name, "quit") == 0 || strcmp(name, "escape") == 0) {
             if (type == 3)
                 km->escape = KEYACT_ESC;
@@ -183,4 +199,47 @@ KeyAction keyconf_lookup_csi(const KeyMap *km, const char *seq) {
     if (idx < 0)
         return KEYACT_NONE;
     return km->csi_actions[idx];
+}
+
+/* keyconf_create_default: ecrire un yas.cfg par défaut avec toutes les
+ * touches documentées (tri, viewer texte/hex, quit) si le fichier
+ * n'existe pas encore. Retourne 0 si succes, -1 sinon. */
+int keyconf_create_default(void) {
+    char path[1024];
+    if (keyconf_config_path(path, sizeof(path)) != 0)
+        return -1;
+
+    /* Ne pas écraser un fichier existant. */
+    FILE *f = fopen(path, "r");
+    if (f) {
+        fclose(f);
+        return 0;
+    }
+
+    if (cwd_ensure_config_dir() != 0)
+        return -1;
+
+    f = fopen(path, "w");
+    if (!f)
+        return -1;
+
+    fprintf(f, "# yas - fichier de configuration des touches\n");
+    fprintf(f, "# Section [keys] : redefinir les raccourcis clavier.\n");
+    fprintf(f, "# Valeurs supportees : F1..F15, ESC, lettre simple (ex: d),\n");
+    fprintf(f, "# ou sequence post-ESC (ex: [A, [18~).\n");
+    fprintf(f, "\n");
+    fprintf(f, "[keys]\n");
+    fprintf(f, "sort_name = F7\n");
+    fprintf(f, "sort_ext  = F8\n");
+    fprintf(f, "sort_size = F9\n");
+    fprintf(f, "sort_date = F10\n");
+    fprintf(f, "toggle_hex = Alt+H\n");
+    fprintf(f, "toggle_text = Alt+T\n");
+    fprintf(f, "quit = ESC\n");
+    fprintf(f, "\n");
+    fprintf(f, "# Exemple de sequence post-ESC (commenté par défaut) :\n");
+    fprintf(f, "# sort_name = [18~\n");
+
+    fclose(f);
+    return 0;
 }
