@@ -164,6 +164,115 @@ TEST(test_dirlist_grows_beyond_initial_cap) {
   dirlist_free(&dl);
 }
 
+/* test_dirlist_sort_default: default sort is by name. */
+TEST(test_dirlist_sort_default) {
+  /* Given a populated directory */
+  given_a_populated_directory();
+  DirList dl;
+
+  /* When loading the directory list */
+  dirlist_load(&dl, TDIR);
+
+  /* Then the default sort mode is SORT_NAME */
+  CHECK_INT(dirlist_sort_mode(&dl), SORT_NAME);
+
+  dirlist_free(&dl);
+}
+
+/* test_dirlist_sort_by_ext: sort by extension. */
+TEST(test_dirlist_sort_by_ext) {
+  /* Given a directory with files of various extensions */
+  char cmd[512];
+  snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s", TDIR, TDIR);
+  CHECK_INT(system(cmd), 0);
+  char p[512];
+  snprintf(p, sizeof p, "%s/a.txt", TDIR);
+  make_file(p, "x");
+  snprintf(p, sizeof p, "%s/b.c", TDIR);
+  make_file(p, "x");
+  snprintf(p, sizeof p, "%s/c.h", TDIR);
+  make_file(p, "x");
+  snprintf(p, sizeof p, "%s/d", TDIR);
+  make_file(p, "x");
+
+  DirList dl;
+
+  /* When sorting by extension */
+  dirlist_load(&dl, TDIR);
+  dirlist_sort(&dl, SORT_EXT);
+
+  /* Then ".." is first, then no-extension, then .c, .h, .txt */
+  CHECK_INT(dirlist_count(&dl), 5);
+  CHECK_STR(dirlist_get(&dl, 0)->name, "..");
+  CHECK_STR(dirlist_get(&dl, 1)->name, "d");
+  CHECK_STR(dirlist_get(&dl, 2)->name, "b.c");
+  CHECK_STR(dirlist_get(&dl, 3)->name, "c.h");
+  CHECK_STR(dirlist_get(&dl, 4)->name, "a.txt");
+  CHECK_INT(dirlist_sort_mode(&dl), SORT_EXT);
+
+  dirlist_free(&dl);
+}
+
+/* test_dirlist_sort_by_size: sort by file size. */
+TEST(test_dirlist_sort_by_size) {
+  /* Given a directory with files of various sizes */
+  char cmd[512];
+  snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s", TDIR, TDIR);
+  CHECK_INT(system(cmd), 0);
+  char p[512];
+  snprintf(p, sizeof p, "%s/big", TDIR);
+  make_file(p, "1234567890");
+  snprintf(p, sizeof p, "%s/mid", TDIR);
+  make_file(p, "12345");
+  snprintf(p, sizeof p, "%s/small", TDIR);
+  make_file(p, "1");
+
+  DirList dl;
+
+  /* When sorting by size */
+  dirlist_load(&dl, TDIR);
+  dirlist_sort(&dl, SORT_SIZE);
+
+  /* Then ".." first, then smallest to largest */
+  CHECK_INT(dirlist_count(&dl), 4);
+  CHECK_STR(dirlist_get(&dl, 0)->name, "..");
+  CHECK_STR(dirlist_get(&dl, 1)->name, "small");
+  CHECK_STR(dirlist_get(&dl, 2)->name, "mid");
+  CHECK_STR(dirlist_get(&dl, 3)->name, "big");
+  CHECK_INT(dirlist_sort_mode(&dl), SORT_SIZE);
+
+  dirlist_free(&dl);
+}
+
+/* test_dirlist_sort_by_date: sort by change time. */
+TEST(test_dirlist_sort_by_date) {
+  /* Given two files created one second apart */
+  char cmd[512];
+  snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s", TDIR, TDIR);
+  CHECK_INT(system(cmd), 0);
+  char p[512];
+  snprintf(p, sizeof p, "%s/older", TDIR);
+  make_file(p, "x");
+  sleep(1);
+  snprintf(p, sizeof p, "%s/newer", TDIR);
+  make_file(p, "x");
+
+  DirList dl;
+
+  /* When sorting by date */
+  dirlist_load(&dl, TDIR);
+  dirlist_sort(&dl, SORT_DATE);
+
+  /* Then ".." first, then older before newer */
+  CHECK_INT(dirlist_count(&dl), 3);
+  CHECK_STR(dirlist_get(&dl, 0)->name, "..");
+  CHECK_STR(dirlist_get(&dl, 1)->name, "older");
+  CHECK_STR(dirlist_get(&dl, 2)->name, "newer");
+  CHECK_INT(dirlist_sort_mode(&dl), SORT_DATE);
+
+  dirlist_free(&dl);
+}
+
 /* main: run all entry tests. */
 int main(void) {
   RUN(test_dirlist_counts_and_order);
@@ -171,5 +280,9 @@ int main(void) {
   RUN(test_dirlist_get_out_of_range);
   RUN(test_dirlist_stat_failure);
   RUN(test_dirlist_grows_beyond_initial_cap);
+  RUN(test_dirlist_sort_default);
+  RUN(test_dirlist_sort_by_ext);
+  RUN(test_dirlist_sort_by_size);
+  RUN(test_dirlist_sort_by_date);
   TEST_MAIN();
 }

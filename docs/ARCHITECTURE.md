@@ -113,14 +113,17 @@ main
       │                    ├─ KEY_RESIZE   → KEYACT_RESIZE
       │                    ├─ Touches sp.  → KEYACT_UP/DOWN/LEFT/RIGHT/
       │                    │                 PPAGE/NPAGE/HOME/END
-      │                    ├─ '\n'/'\r'    → KEYACT_ENTER
-      │                    └─ ESC + seq    → keymap_decode() →
-      │                    │                 KEYACT_ESC/HEX/TEXT/...
-      │
-      ├─ KEYACT_TICK     → app_render_banner() seulement (horloge)
-      ├─ KEYACT_ESC      → fullscreen? exit FS : app_go_up()? break (quit)
-      ├─ KEYACT_RESIZE   → endwin/refresh/app_layout/clear/refresh
-      └─ Autres          → app_handle_key() → app_render()
+       │                    ├─ '\n'/'\r'    → KEYACT_ENTER
+       │                    └─ ESC + seq    → keymap_decode() →
+       │                    │                 KEYACT_ESC/HEX/TEXT/SORT_*/...
+       │                    │                 (F7=SORT_NAME, F8=SORT_EXT,
+       │                    │                  F9=SORT_SIZE, F10=SORT_DATE)
+       │
+       ├─ KEYACT_TICK     → app_render_banner() seulement (horloge)
+       ├─ KEYACT_ESC      → fullscreen? exit FS : app_go_up()? break (quit)
+       ├─ KEYACT_RESIZE   → endwin/refresh/app_layout/clear/refresh
+       ├─ KEYACT_SORT_*   → dirlist_sort() + re-clamp files_view
+       └─ Autres          → app_handle_key() → app_render()
       │
       ▼
 4. NETTOYAGE
@@ -147,7 +150,7 @@ main
 | Module | Rôle | Types exportés | API principale |
 | -------- | ------ | ---------------- | ---------------- |
 | `util` | Formatage & calculs | — | `util_human_size`, `util_format_time`, `util_format_entry_line`, `util_scrollbar*`, `util_click_action`, `util_format_hex_line` |
-| `entry` | Modèle répertoire | `Entry`, `DirList` | `dirlist_load/free/count/dir_count/get` |
+| `entry` | Modèle répertoire | `Entry`, `DirList`, `SortMode` | `dirlist_load/free/count/dir_count/get`, `dirlist_sort`, `dirlist_sort_mode` |
 | `layout` | Géométrie terminal | `Layout` | `layout_compute(rows, cols)` |
 | `keymap` | Décodage clavier | `KeyAction` (enum) | `keymap_decode(seq, len)`, `keymap_from_char(ch)` |
 | `cwd` | Répertoire courant | — | `cwd_save(buf, n)`, `cwd_restore(buf)` |
@@ -179,6 +182,6 @@ main
 
 1. **SRP strict** : un module = une raison de changer
 2. **Séparation modèle/vue** : le modèle ne sait pas qu'il est affiché
-3. **Testabilité** : 100% du modèle couvert par tests unitaires (48 tests)
+3. **Testabilité** : 100% du modèle couvert par tests unitaires (64 tests)
 4. **Robustesse** : dimensions ≥ 1, `newwin` jamais NULL, gestion erreurs `chdir`/`opendir`/`malloc`
 5. **Zéro dépendance circulaire** : graphe de dépendances acyclique descendant

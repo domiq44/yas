@@ -10,12 +10,12 @@ ni aux couches supérieures.
 | Module | Fichiers | Tests | Lignes | Couverture |
 | -------- | ---------- | ------- | -------- | ------------ |
 | `util` | `include/util.h`, `src/util.c` | `tests/test_util.c` (24) | 87 | 93% |
-| `entry` | `include/entry.h`, `src/entry.c` | `tests/test_entry.c` (5) | 79 | 81% |
+| `entry` | `include/entry.h`, `src/entry.c` | `tests/test_entry.c` (9) | ~130 | 81% |
 | `layout` | `include/layout.h`, `src/layout.c` | `tests/test_layout.c` (3) | 30 | 96% |
-| `keymap` | `include/keymap.h`, `src/keymap.c` | `tests/test_keymap.c` (13) | 35 | 100% |
+| `keymap` | `include/keymap.h`, `src/keymap.c` | `tests/test_keymap.c` (18) | 35 | 100% |
 | `cwd` | `include/cwd.h`, `src/cwd.c` | `tests/test_cwd.c` (10) | 104 | 100% |
 
-**Total** : 5 modules, 55 tests, 335 lignes, **90.6% lignes**, **100% fonctions**
+**Total** : 5 modules, 64 tests, ~365 lignes, **90.6% lignes**, **100% fonctions**
 
 ---
 
@@ -89,23 +89,31 @@ chargement `opendir`/`stat`.
 ```c
 typedef struct {
     char   name[256];    // Nom fichier (ex: "README.md")
-    char   path[1024];   // Chemin complet (ex: "/home/user/README.md")
+    char   path[1024];   // Chemin complet (ex: /home/user/README.md)
     off_t  size;         // Taille en octets (0 si dossier)
     time_t ctime;        // Heure de changement (stat.st_ctime)
     int    is_dir;       // 1 = dossier, 0 = fichier
 } Entry;
 
+typedef enum {
+    SORT_NAME = 0,   // Par nom (défaut, touche F7)
+    SORT_EXT,        // Par extension (touche F8)
+    SORT_SIZE,       // Par taille (touche F9)
+    SORT_DATE        // Par date de modification (touche F10)
+} SortMode;
+
 typedef struct {
     Entry *items;        // Tableau dynamique
     int    count;        // Total entrées
-    int    dir_count;    // Nb dossiers (pour tri)
+    int    dir_count;    // Nb dossiers
+    SortMode sort_mode;  // Mode de tri courant
 } DirList;
 ```
 
 ### API entry
 
 ```c
-// Charge + trie le répertoire path
+// Charge + trie le répertoire path (tri par nom par défaut)
 // (exit(EXIT_FAILURE) si erreur open/alloc)
 void dirlist_load(DirList *dl, const char *path);
 
@@ -116,6 +124,10 @@ void dirlist_free(DirList *dl);
 int dirlist_count(const DirList *dl);       // Nb total entrées
 int dirlist_dir_count(const DirList *dl);   // Nb dossiers
 const Entry *dirlist_get(const DirList *dl, int index); // NULL si hors bornes
+SortMode dirlist_sort_mode(const DirList *dl); // Mode de tri courant
+
+// Re-trie selon le mode (les dossiers restent d'abord)
+void dirlist_sort(DirList *dl, SortMode mode);
 ```
 
 ### Détails implémentation entry
@@ -125,11 +137,14 @@ const Entry *dirlist_get(const DirList *dl, int index); // NULL si hors bornes
 * **`.` ignoré**, `..` ajouté (sauf à `/` racine)
 * **Allocation** : `calloc(64)` → `realloc` ×2 si plein
 * **Erreurs** : `stat` échoue → size=0, ctime=now, is_dir=0
+* **Modes de tri** : nom (défaut), extension, taille, date.
+  Les dossiers restent toujours en tête de liste.
 
 ### Tests entry
 
-`tests/test_entry.c` — 5 tests : load basique, tri dossiers premiers,
-`..` présent/absent, get hors bornes, free.
+`tests/test_entry.c` — 9 tests : load basique, tri dossiers premiers,
+`..` présent/absent, get hors bornes, free,
+**tri par défaut (nom), tri par extension, tri par taille, tri par date**.
 
 ---
 
@@ -196,7 +211,12 @@ typedef enum {
     KEYACT_HOME, KEYACT_END,
     KEYACT_ESC, KEYACT_ENTER,
     KEYACT_HEX, KEYACT_TEXT,      // Alt+H / Alt+T
-    KEYACT_RESIZE, KEYACT_TICK, KEYACT_MOUSE
+    KEYACT_RESIZE, KEYACT_TICK, KEYACT_MOUSE,
+    KEYACT_MOUSE_TOGGLE,          // F12
+    KEYACT_SORT_NAME,             // F7
+    KEYACT_SORT_EXT,              // F8
+    KEYACT_SORT_SIZE,             // F9
+    KEYACT_SORT_DATE              // F10
 } KeyAction;
 ```
 
@@ -224,14 +244,20 @@ KeyAction keymap_from_char(int ch);
 | `ESC [ F` / `ESC O F` | `END` |
 | `ESC [ 5 ~` | `PPAGE` (Page Up) |
 | `ESC [ 6 ~` | `NPAGE` (Page Down) |
+| `ESC [ 18 ~` | `SORT_NAME` (F7) |
+| `ESC [ 19 ~` | `SORT_EXT` (F8) |
+| `ESC [ 20 ~` | `SORT_SIZE` (F9) |
+| `ESC [ 21 ~` | `SORT_DATE` (F10) |
+| `ESC [ 24 ~` | `MOUSE_TOGGLE` (F12) |
 | `ESC h` / `ESC H` | `HEX` (Alt+H) |
 | `ESC t` / `ESC T` | `TEXT` (Alt+T) |
 | `ESC` seul (len=0) | `ESC` |
 
 ### Tests keymap
 
-`tests/test_keymap.c` — 13 tests : toutes flèches (CSI/SS3),
-Home/End, Page Up/Down, Alt+H/T, ESC seul, caractères simples.
+`tests/test_keymap.c` — 18 tests : toutes flèches (CSI/SS3),
+Home/End, Page Up/Down, Alt+H/T, ESC seul, caractères simples,
+**F7/F8/F9/F10 (tri)** et F12.
 
 ---
 

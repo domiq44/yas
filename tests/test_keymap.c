@@ -176,6 +176,54 @@ TEST(test_decode_f12) {
   CHECK_INT(a, KEYACT_MOUSE_TOGGLE);
 }
 
+/* test_decode_f7: ESC [ 18 ~ is F7 (sort by name). */
+TEST(test_decode_f7) {
+  /* Given the F7 sequence after ESC */
+  int seq[] = {'[', '1', '8', '~'};
+
+  /* When decoding it */
+  KeyAction a = keymap_decode(seq, 4);
+
+  /* Then it is the sort-by-name action */
+  CHECK_INT(a, KEYACT_SORT_NAME);
+}
+
+/* test_decode_f8: ESC [ 19 ~ is F8 (sort by extension). */
+TEST(test_decode_f8) {
+  /* Given the F8 sequence after ESC */
+  int seq[] = {'[', '1', '9', '~'};
+
+  /* When decoding it */
+  KeyAction a = keymap_decode(seq, 4);
+
+  /* Then it is the sort-by-extension action */
+  CHECK_INT(a, KEYACT_SORT_EXT);
+}
+
+/* test_decode_f9: ESC [ 20 ~ is F9 (sort by size). */
+TEST(test_decode_f9) {
+  /* Given the F9 sequence after ESC */
+  int seq[] = {'[', '2', '0', '~'};
+
+  /* When decoding it */
+  KeyAction a = keymap_decode(seq, 4);
+
+  /* Then it is the sort-by-size action */
+  CHECK_INT(a, KEYACT_SORT_SIZE);
+}
+
+/* test_decode_f10: ESC [ 21 ~ is F10 (sort by date). */
+TEST(test_decode_f10) {
+  /* Given the F10 sequence after ESC */
+  int seq[] = {'[', '2', '1', '~'};
+
+  /* When decoding it */
+  KeyAction a = keymap_decode(seq, 4);
+
+  /* Then it is the sort-by-date action */
+  CHECK_INT(a, KEYACT_SORT_DATE);
+}
+
 /* main: run all keymap tests. */
 int main(void) {
   RUN(test_decode_lone_esc);
@@ -192,5 +240,9 @@ int main(void) {
   RUN(test_alt_h);
   RUN(test_alt_t);
   RUN(test_decode_f12);
+  RUN(test_decode_f7);
+  RUN(test_decode_f8);
+  RUN(test_decode_f9);
+  RUN(test_decode_f10);
   TEST_MAIN();
 }

@@ -25,7 +25,11 @@ typedef enum {
   KEYACT_RESIZE,
   KEYACT_TICK,
   KEYACT_MOUSE,
-  KEYACT_MOUSE_TOGGLE
+  KEYACT_MOUSE_TOGGLE,
+  KEYACT_SORT_NAME,
+  KEYACT_SORT_EXT,
+  KEYACT_SORT_SIZE,
+  KEYACT_SORT_DATE
 } KeyAction;
 
 /* keymap_decode: decode the bytes following an ESC byte into an action.

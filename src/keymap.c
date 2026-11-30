@@ -33,7 +33,8 @@ KeyAction keymap_decode(const int *seq, int len) {
     }
   }
 
-  /* CSI with a numeric parameter and a trailing '~': ESC [ 5 ~, ESC [ 6 ~, ESC [ 24 ~ (F12) */
+  /* CSI with a numeric parameter and a trailing '~': ESC [ 5 ~, ESC [ 6 ~, ESC [ 24 ~ (F12),
+   * ESC [ 18 ~ (F7), ESC [ 19 ~ (F8), ESC [ 20 ~ (F9), ESC [ 21 ~ (F10). */
   if (c0 == '[' && len >= 3) {
     if (seq[1] == '5' && seq[2] == '~')
       return KEYACT_PPAGE;
@@ -41,6 +42,30 @@ KeyAction keymap_decode(const int *seq, int len) {
       return KEYACT_NPAGE;
     if (seq[1] == '2' && seq[2] == '4' && len >= 4 && seq[3] == '~')
       return KEYACT_MOUSE_TOGGLE; /* F12 */
+    if (len >= 4 && seq[len - 1] == '~') {
+      int num = 0;
+      for (int i = 1; i < len - 1; i++) {
+        if (seq[i] < '0' || seq[i] > '9') {
+          num = -1;
+          break;
+        }
+        num = num * 10 + (seq[i] - '0');
+      }
+      if (num >= 0) {
+        switch (num) {
+        case 18:
+          return KEYACT_SORT_NAME;  /* F7 */
+        case 19:
+          return KEYACT_SORT_EXT;   /* F8 */
+        case 20:
+          return KEYACT_SORT_SIZE;  /* F9 */
+        case 21:
+          return KEYACT_SORT_DATE;  /* F10 */
+        default:
+          break;
+        }
+      }
+    }
   }
 
   /* ALT+letter arrives as ESC followed by the letter. */

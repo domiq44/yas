@@ -142,6 +142,14 @@ static KeyAction read_action(App *app) {
     return KEYACT_END;
   case KEY_F(12):
     return KEYACT_MOUSE_TOGGLE;
+  case KEY_F(7):
+    return KEYACT_SORT_NAME;
+  case KEY_F(8):
+    return KEYACT_SORT_EXT;
+  case KEY_F(9):
+    return KEYACT_SORT_SIZE;
+  case KEY_F(10):
+    return KEYACT_SORT_DATE;
   default:
     break;
   }
@@ -344,6 +352,22 @@ static void app_handle_key(App *app, KeyAction action) {
       mousemask(ALL_MOUSE_EVENTS, NULL);
     else
       mousemask(0, NULL);
+    break;
+  case KEYACT_SORT_NAME:
+    dirlist_sort(&app->dl, SORT_NAME);
+    files_view_set_selection(&app->files, files_view_selected(&app->files));
+    break;
+  case KEYACT_SORT_EXT:
+    dirlist_sort(&app->dl, SORT_EXT);
+    files_view_set_selection(&app->files, files_view_selected(&app->files));
+    break;
+  case KEYACT_SORT_SIZE:
+    dirlist_sort(&app->dl, SORT_SIZE);
+    files_view_set_selection(&app->files, files_view_selected(&app->files));
+    break;
+  case KEYACT_SORT_DATE:
+    dirlist_sort(&app->dl, SORT_DATE);
+    files_view_set_selection(&app->files, files_view_selected(&app->files));
     break;
   case KEYACT_RESIZE:
     endwin();

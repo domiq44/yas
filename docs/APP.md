@@ -173,6 +173,10 @@ app_run(dir)
 | `ESC [ 6 ~` | idem | `KEYACT_NPAGE` |
 | `ESC h` / `ESC H` | `keymap_decode(['h'],1)` | `KEYACT_HEX` |
 | `ESC t` / `ESC T` | idem | `KEYACT_TEXT` |
+| `KEY_F(7)` / `ESC [ 18 ~` | `read_action` / `keymap_decode` | `KEYACT_SORT_NAME` |
+| `KEY_F(8)` / `ESC [ 19 ~` | idem | `KEYACT_SORT_EXT` |
+| `KEY_F(9)` / `ESC [ 20 ~` | idem | `KEYACT_SORT_SIZE` |
+| `KEY_F(10)` / `ESC [ 21 ~` | idem | `KEYACT_SORT_DATE` |
 | Autre | `keymap_from_char` | `KEYACT_NONE` |
 
 > **Note** : `set_escdelay(50)` permet de distinguer ESC seul (50ms)
@@ -222,6 +226,22 @@ static void app_handle_key(App *app, KeyAction action)
     case KEYACT_HEX:
     case KEYACT_TEXT:
         if (app->fullscreen) content_view_toggle_hex(&app->content);
+        break;
+    case KEYACT_SORT_NAME:
+        dirlist_sort(&app->dl, SORT_NAME);
+        files_view_set_selection(&app->files, files_view_selected(&app->files));
+        break;
+    case KEYACT_SORT_EXT:
+        dirlist_sort(&app->dl, SORT_EXT);
+        files_view_set_selection(&app->files, files_view_selected(&app->files));
+        break;
+    case KEYACT_SORT_SIZE:
+        dirlist_sort(&app->dl, SORT_SIZE);
+        files_view_set_selection(&app->files, files_view_selected(&app->files));
+        break;
+    case KEYACT_SORT_DATE:
+        dirlist_sort(&app->dl, SORT_DATE);
+        files_view_set_selection(&app->files, files_view_selected(&app->files));
         break;
     case KEYACT_RESIZE:
         endwin(); refresh(); app_layout(app); clear(); refresh();
@@ -303,6 +323,7 @@ DÉMARRAGE
 VUE NORMALE (3 panneaux) ◄──────────────────────┐
     │                                           │
     ├─ ↑/↓/PgUp/PgDn/Home/End → files_view_move │
+    ├─ F7/F8/F9/F10 → tri nom/ext/taille/date   │
     ├─ Entrée sur DOSSIER   → chdir + reload    │
     ├─ Entrée sur FICHIER   → fullscreen = 1    │
     ├─ ESC                  → app_go_up()       │

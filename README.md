@@ -24,7 +24,8 @@ clavier/souris complète.
 * **Plein écran** : ouverture fichiers en plein écran défilable (ESC
   pour revenir)
 * **Tri intelligent** : dossiers d'abord, puis alphabétique (`strcoll`
-  locale-aware)
+  locale-aware). Tri par nom (F7, défaut), extension (F8), taille (F9) et
+  date (F10).
 * **Horloge temps réel** : bandeau avec date/heure rafraîchie chaque
   seconde
 * **Redimensionnement** : adaptation automatique au resize terminal
@@ -103,6 +104,7 @@ L'exécutable `yas` est créé à la racine du projet.
 | `↑` / `↓` | Navigation liste (ou défilement contenu en plein écran) |
 | `Page↑` / `Page↓` | Défilement par page |
 | `Home` / `End` | Première / dernière entrée |
+| `F7` / `F8` / `F9` / `F10` | Trier par nom / extension / taille / date |
 | `Entrée` | Ouvrir : dossier (descendre) ou fichier (plein écran) |
 | `Échap` | Quitter plein écran → remonter → quitter au dossier initial |
 | `Alt+H` / `Alt+T` | Basculer mode hexadécimal ↔ texte (plein écran) |
@@ -170,7 +172,7 @@ ncurses → **testable unitairement sans terminal**.
 ## Tests et Qualité
 
 ```bash
-# Tests unitaires (48 tests, modules sans ncurses)
+# Tests unitaires (64 tests, modules sans ncurses)
 make test
 
 # Couverture de code (gcov + gcovr HTML)
