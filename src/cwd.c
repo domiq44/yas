@@ -95,7 +95,9 @@ int cwd_load_last_dir(char *buf, size_t n)
     return found ? 0 : -1;
 }
 
-/* cwd_save_last_dir: save last visited directory to config file. */
+/* cwd_save_last_dir: save last visited directory to config file.
+ * Preserve all existing lines (e.g. [keys] section) and only update
+ * last_dir. */
 int cwd_save_last_dir(const char *dir)
 {
     if (cwd_ensure_config_dir() != 0)
@@ -105,13 +107,46 @@ int cwd_save_last_dir(const char *dir)
     if (cwd_config_path(path, sizeof(path)) != 0)
         return -1;
 
-    FILE *f = fopen(path, "w");
+    /* Charge toutes les lignes existantes pour les preservver. */
+    #define MAX_CFG_LINES 128
+    char lines[MAX_CFG_LINES][1024];
+    int line_count = 0;
+    int has_dir = 0;
+
+    FILE *f = fopen(path, "r");
+    if (f) {
+        char line[1024];
+        while (fgets(line, sizeof(line), f) && line_count < MAX_CFG_LINES) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+                line[--len] = '\0';
+            strcpy(lines[line_count], line);
+            if (strncmp(line, "last_dir=", 9) == 0)
+                has_dir = 1;
+            line_count++;
+        }
+        fclose(f);
+    }
+
+    f = fopen(path, "w");
     if (!f)
         return -1;
 
-    fprintf(f, "last_dir=%s\n", dir);
+    /* Reecrit toutes les lignes, en mettant a jour last_dir. */
+    for (int i = 0; i < line_count; i++) {
+        if (strncmp(lines[i], "last_dir=", 9) == 0) {
+            fprintf(f, "last_dir=%s\n", dir);
+        } else {
+            fprintf(f, "%s\n", lines[i]);
+        }
+    }
+    /* Ajoute last_dir si absente. */
+    if (!has_dir)
+        fprintf(f, "last_dir=%s\n", dir);
+
     fclose(f);
     return 0;
+    #undef MAX_CFG_LINES
 }
 
 /* cwd_load_win_size: load last window size (rows, cols) from config. */
