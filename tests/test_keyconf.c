@@ -211,6 +211,44 @@ TEST(test_load_csi_sequence) {
   setenv("HOME", old_home, 1);
 }
 
+/* test_load_custom_keys: touches personnalisees avec espaces autour du '='.
+ * Reproduit le cas utilisateur: sort_name = n, sort_ext = e, etc. */
+TEST(test_load_custom_keys) {
+  /* Given un yas.cfg avec touches personnalisees */
+  char tmpdir[1024];
+  snprintf(tmpdir, sizeof(tmpdir), "/tmp/yas_test_%d_custom", getpid());
+  mkdir(tmpdir, 0700);
+  char old_home[1024];
+  getcwd(old_home, sizeof(old_home));
+  setenv("HOME", tmpdir, 1);
+  make_config("[keys]\n"
+              "sort_name = n\n"
+              "sort_ext  = e\n"
+              "sort_size = s\n"
+              "sort_date = d\n"
+              "toggle_hex = Alt+H\n"
+              "toggle_text = Alt+T\n"
+              "quit = ESC\n");
+
+  /* When on charge le keymap */
+  KeyMap km;
+  keyconf_defaults(&km);
+  int rc = keyconf_load(&km);
+
+  /* Then les touches personnalisees sont recognisees */
+  CHECK_INT(rc, 0);
+  CHECK_INT(keyconf_lookup_simple(&km, 'n'), KEYACT_SORT_NAME);
+  CHECK_INT(keyconf_lookup_simple(&km, 'e'), KEYACT_SORT_EXT);
+  CHECK_INT(keyconf_lookup_simple(&km, 's'), KEYACT_SORT_SIZE);
+  CHECK_INT(keyconf_lookup_simple(&km, 'd'), KEYACT_SORT_DATE);
+  CHECK_INT(keyconf_lookup_csi(&km, "H"), KEYACT_HEX);   /* Alt+H -> "H" */
+  CHECK_INT(keyconf_lookup_csi(&km, "T"), KEYACT_TEXT);  /* Alt+T -> "T" */
+  CHECK_INT(keyconf_lookup_escape(&km), KEYACT_ESC);
+
+  /* Cleanup */
+  setenv("HOME", old_home, 1);
+}
+
 /* main: run all keyconf tests. */
 int main(void) {
   RUN(test_defaults);
@@ -218,6 +256,7 @@ int main(void) {
   RUN(test_load_fkey);
   RUN(test_load_escape_quit);
   RUN(test_create_default);
+  RUN(test_load_custom_keys);
   RUN(test_load_missing);
   RUN(test_load_csi_sequence);
   TEST_MAIN();

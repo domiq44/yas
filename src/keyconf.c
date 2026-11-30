@@ -126,8 +126,18 @@ int keyconf_load(KeyMap *km) {
         *eq = '\0';
         char *name = line;
         char *val = eq + 1;
+
+        /* Trim espaces autour du nom et de la valeur */
+        while (*name == ' ')
+            name++;
+        size_t nlen = strlen(name);
+        while (nlen > 0 && name[nlen - 1] == ' ')
+            name[--nlen] = '\0';
         while (*val == ' ')
             val++;
+        size_t vlen = strlen(val);
+        while (vlen > 0 && val[vlen - 1] == ' ')
+            val[--vlen] = '\0';
 
         int ch = 0, fn = 0;
         char csi_buf[16] = "";
