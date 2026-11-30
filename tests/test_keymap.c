@@ -212,10 +212,10 @@ TEST(test_decode_f9) {
   CHECK_INT(a, KEYACT_SORT_SIZE);
 }
 
-/* test_decode_f10: ESC [ 21 ~ is F10 (sort by date). */
-TEST(test_decode_f10) {
-  /* Given the F10 sequence after ESC */
-  int seq[] = {'[', '2', '1', '~'};
+/* test_decode_f11: ESC [ 23 ~ is F11 (sort by date). */
+TEST(test_decode_f11) {
+  /* Given the F11 sequence after ESC */
+  int seq[] = {'[', '2', '3', '~'};
 
   /* When decoding it */
   KeyAction a = keymap_decode(seq, 4);
@@ -243,6 +243,6 @@ int main(void) {
   RUN(test_decode_f7);
   RUN(test_decode_f8);
   RUN(test_decode_f9);
-  RUN(test_decode_f10);
+  RUN(test_decode_f11);
   TEST_MAIN();
 }

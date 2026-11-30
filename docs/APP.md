@@ -323,7 +323,7 @@ DÉMARRAGE
 VUE NORMALE (3 panneaux) ◄──────────────────────┐
     │                                           │
     ├─ ↑/↓/PgUp/PgDn/Home/End → files_view_move │
-    ├─ F7/F8/F9/F10 → tri nom/ext/taille/date   │
+    ├─ F7/F8/F9/F11 → tri nom/ext/taille/date   │
     ├─ Entrée sur DOSSIER   → chdir + reload    │
     ├─ Entrée sur FICHIER   → fullscreen = 1    │
     ├─ ESC                  → app_go_up()       │

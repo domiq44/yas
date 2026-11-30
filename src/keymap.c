@@ -59,8 +59,8 @@ KeyAction keymap_decode(const int *seq, int len) {
           return KEYACT_SORT_EXT;   /* F8 */
         case 20:
           return KEYACT_SORT_SIZE;  /* F9 */
-        case 21:
-          return KEYACT_SORT_DATE;  /* F10 */
+        case 23:
+          return KEYACT_SORT_DATE;  /* F11 */
         default:
           break;
         }
