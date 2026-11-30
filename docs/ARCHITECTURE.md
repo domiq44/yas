@@ -120,7 +120,7 @@ main
        │                    └─ ESC + seq    → keymap_decode() →
        │                    │                 KEYACT_ESC/HEX/TEXT/SORT_*/...
        │                    │                 (F7=SORT_NAME, F8=SORT_EXT,
-       │                    │                  F9=SORT_SIZE, d=SORT_DATE)
+       │                    │                  F9=SORT_SIZE, F10=SORT_DATE)
        │
        ├─ KEYACT_TICK     → app_render_banner() seulement (horloge)
        ├─ KEYACT_ESC      → fullscreen? exit FS : app_go_up()? break (quit)

@@ -177,7 +177,7 @@ app_run(dir)
 | `KEY_F(7)` / `ESC [ 18 ~` | `read_action` / `keymap_decode` | `KEYACT_SORT_NAME` |
 | `KEY_F(8)` / `ESC [ 19 ~` | idem | `KEYACT_SORT_EXT` |
 | `KEY_F(9)` / `ESC [ 20 ~` | idem | `KEYACT_SORT_SIZE` |
-| `'d'` / `'D'` | `keymap_from_char` | `KEYACT_SORT_DATE` |
+| `KEY_F(10)` / `ESC [ 21 ~` | `read_action` / `keymap_decode` | `KEYACT_SORT_DATE` |
 | Autre | `keymap_from_char` | `KEYACT_NONE` |
 
 > Toutes ces affectations sont surchargeables dans
@@ -327,7 +327,7 @@ DÉMARRAGE
 VUE NORMALE (3 panneaux) ◄──────────────────────┐
     │                                           │
     ├─ ↑/↓/PgUp/PgDn/Home/End → files_view_move │
-    ├─ F7/F8/F9/d → tri nom/ext/taille/date   │
+    ├─ F7/F8/F9/F10 → tri nom/ext/taille/date   │
     ├─ Entrée sur DOSSIER   → chdir + reload    │
     ├─ Entrée sur FICHIER   → fullscreen = 1    │
     ├─ ESC                  → app_go_up()       │

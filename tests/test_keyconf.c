@@ -37,16 +37,15 @@ TEST(test_defaults) {
   KeyMap km;
   keyconf_defaults(&km);
 
-  /* Then 'd' et 'D' trient par date, '\n' est ENTER, ESC quitte */
-  CHECK_INT(keyconf_lookup_simple(&km, 'd'), KEYACT_SORT_DATE);
-  CHECK_INT(keyconf_lookup_simple(&km, 'D'), KEYACT_SORT_DATE);
+  /* Then '\n' est ENTER, ESC quitte, F10 trie par date */
   CHECK_INT(keyconf_lookup_simple(&km, '\n'), KEYACT_ENTER);
   CHECK_INT(keyconf_lookup_simple(&km, 'x'), KEYACT_NONE);
 
-  /* Then F7/F8/F9 trient, F12 bascule la souris */
+  /* Then F7/F8/F9/F10 trient, F12 bascule la souris */
   CHECK_INT(keyconf_lookup_fkey(&km, 7), KEYACT_SORT_NAME);
   CHECK_INT(keyconf_lookup_fkey(&km, 8), KEYACT_SORT_EXT);
   CHECK_INT(keyconf_lookup_fkey(&km, 9), KEYACT_SORT_SIZE);
+  CHECK_INT(keyconf_lookup_fkey(&km, 10), KEYACT_SORT_DATE);
   CHECK_INT(keyconf_lookup_fkey(&km, 12), KEYACT_MOUSE_TOGGLE);
   CHECK_INT(keyconf_lookup_fkey(&km, 1), KEYACT_NONE);
 
@@ -70,10 +69,9 @@ TEST(test_load_sort_date) {
   keyconf_defaults(&km);
   int rc = keyconf_load(&km);
 
-  /* Then 'x' trie par date et 'd' n'est plus le tri par date */
+  /* Then 'x' trie par date (surcharge du simple) */
   CHECK_INT(rc, 0);
   CHECK_INT(keyconf_lookup_simple(&km, 'x'), KEYACT_SORT_DATE);
-  CHECK_INT(keyconf_lookup_simple(&km, 'd'), KEYACT_SORT_DATE); /* défaut garde */
 
   /* Cleanup */
   setenv("HOME", old_home, 1);
@@ -144,7 +142,7 @@ TEST(test_load_missing) {
 
   /* Then echec silencieux, les defaults sont conserves */
   CHECK_INT(rc, -1);
-  CHECK_INT(keyconf_lookup_simple(&km, 'd'), KEYACT_SORT_DATE);
+  CHECK_INT(keyconf_lookup_fkey(&km, 10), KEYACT_SORT_DATE);
 
   /* Cleanup */
   setenv("HOME", old_home, 1);

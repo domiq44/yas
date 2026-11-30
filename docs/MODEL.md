@@ -100,7 +100,7 @@ typedef enum {
     SORT_NAME = 0,   // Par nom (défaut, touche F7)
     SORT_EXT,        // Par extension (touche F8)
     SORT_SIZE,       // Par taille (touche F9)
-    SORT_DATE        // Par date de modification (touche 'd')
+    SORT_DATE        // Par date de modification (touche F10)
 } SortMode;
 
 typedef struct {
@@ -217,7 +217,7 @@ typedef enum {
     KEYACT_SORT_NAME,             // F7
     KEYACT_SORT_EXT,              // F8
     KEYACT_SORT_SIZE,             // F9
-    KEYACT_SORT_DATE              // 'd'
+    KEYACT_SORT_DATE              // F10
 } KeyAction;
 ```
 
@@ -248,7 +248,7 @@ KeyAction keymap_from_char(int ch);
 | `ESC [ 18 ~` | `SORT_NAME` (F7) |
 | `ESC [ 19 ~` | `SORT_EXT` (F8) |
 | `ESC [ 20 ~` | `SORT_SIZE` (F9) |
-| `d` / `D` | `SORT_DATE` (touche date) |
+| `F10` | `SORT_DATE` |
 | `ESC [ 24 ~` | `MOUSE_TOGGLE` (F12) |
 | `ESC h` / `ESC H` | `HEX` (Alt+H) |
 | `ESC t` / `ESC T` | `TEXT` (Alt+T) |
@@ -258,7 +258,7 @@ KeyAction keymap_from_char(int ch);
 
 `tests/test_keymap.c` — 19 tests : toutes flèches (CSI/SS3),
 Home/End, Page Up/Down, Alt+H/T, ESC seul, caractères simples,
-**F7/F8/F9/d (tri)** et F12.
+**F7/F8/F9/F10 (tri)** et F12.
 
 ---
 

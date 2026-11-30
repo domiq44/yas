@@ -125,7 +125,7 @@ il n'est pas réécrit par l'application.
 | `↑` / `↓` | Navigation liste (ou défilement contenu en plein écran) |
 | `Page↑` / `Page↓` | Défilement par page |
 | `Home` / `End` | Première / dernière entrée |
-| `F7` / `F8` / `F9` / `d` | Trier par nom / extension / taille / date |
+| `F7` / `F8` / `F9` / `F10` | Trier par nom / extension / taille / date |
 | `Entrée` | Ouvrir : dossier (descendre) ou fichier (plein écran) |
 | `Échap` | Quitter plein écran → remonter → quitter au dossier initial |
 | `Alt+H` / `Alt+T` | Basculer mode hexadécimal ↔ texte (plein écran) |

@@ -145,18 +145,21 @@ static KeyAction read_action(App *app) {
   case KEY_F(7):
   case KEY_F(8):
   case KEY_F(9):
+  case KEY_F(10):
   case KEY_F(12):
     {
       int fn = 0;
       if (ch == KEY_F(7)) fn = 7;
       else if (ch == KEY_F(8)) fn = 8;
       else if (ch == KEY_F(9)) fn = 9;
+      else if (ch == KEY_F(10)) fn = 10;
       else fn = 12;
       KeyAction ka = keyconf_lookup_fkey(&app->keymap, fn);
       return ka != KEYACT_NONE ? ka :
              (fn == 12 ? KEYACT_MOUSE_TOGGLE :
               fn == 7 ? KEYACT_SORT_NAME :
-              fn == 8 ? KEYACT_SORT_EXT : KEYACT_SORT_SIZE);
+              fn == 8 ? KEYACT_SORT_EXT :
+              fn == 9 ? KEYACT_SORT_SIZE : KEYACT_SORT_DATE);
     }
   default:
     break;

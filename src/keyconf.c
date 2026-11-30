@@ -64,9 +64,8 @@ void keyconf_defaults(KeyMap *km) {
     km->fkey[7] = KEYACT_SORT_NAME;
     km->fkey[8] = KEYACT_SORT_EXT;
     km->fkey[9] = KEYACT_SORT_SIZE;
+    km->fkey[10] = KEYACT_SORT_DATE;
     km->fkey[12] = KEYACT_MOUSE_TOGGLE;
-    km->simple['d'] = KEYACT_SORT_DATE;
-    km->simple['D'] = KEYACT_SORT_DATE;
     km->csi_count = 0;
 }
 
