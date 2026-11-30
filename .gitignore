@@ -1,0 +1,6 @@
+# build artifacts (objects, test binaries, coverage reports)
+/build/
+/yas
+*.gcov
+
+# unit-test sources are kept; no generated binaries live in tests/ anymore
