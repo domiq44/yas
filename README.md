@@ -60,6 +60,27 @@ L'exécutable `yas` est créé à la racine du projet.
 
 ---
 
+## Configuration
+
+`yas` lit `~/.config/yas/yas.cfg` au lancement. La section `[keys]`
+permet de reconfigurer les raccourcis clavier :
+
+```ini
+[keys]
+sort_name = F7
+sort_ext  = F8
+sort_size = F9
+sort_date = d
+quit      = ESC
+```
+
+Les valeurs supportées sont `F1`..`F15`, `ESC`, une lettre simple (ex: `d`),
+ou une séquence post-ESC (ex: `[A`, `[18~`). Le fichier est lu par le module
+`keyconf` (sans ncurses) et surcharge les mappings par défaut en mémoire ;
+il n'est pas réécrit par l'application.
+
+---
+
 ## Utilisation
 
 ```bash

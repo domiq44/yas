@@ -1,0 +1,187 @@
+/*
+ * @file    keyconf.c
+ * @brief   Mapping de touches configurables depuis ~/.config/yas/yas.cfg.
+ * @project yas - ncurses file browser
+ * @date    2026-11-30
+ */
+#include "keyconf.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static const char *config_dir_name = ".config/yas";
+static const char *config_file_name = "yas.cfg";
+
+/* keyconf_config_path: construire le chemin du fichier de config. */
+static int keyconf_config_path(char *buf, size_t n) {
+    const char *home = getenv("HOME");
+    if (!home || !*home)
+        return -1;
+    int r = snprintf(buf, n, "%s/%s/%s", home, config_dir_name, config_file_name);
+    return (r >= 0 && (size_t)r < n) ? 0 : -1;
+}
+
+/* parse_key_value: interpreter une valeur de configuration.
+ * Retourne 1=touche simple (*ch), 2=touche fonction (*fn), 3=ESC seul,
+ * 4=séquence post-ESC brute (*csi_buf), 0=inconnu. */
+static int parse_key_value(const char *val, int *ch, int *fn,
+                           char *csi_buf, size_t csi_size) {
+    if (strcmp(val, "ESC") == 0 || strcmp(val, "esc") == 0)
+        return 3;
+    if (val[0] == 'F' && val[1] >= '1' && val[1] <= '9' && val[2] == '\0') {
+        *fn = val[1] - '0';
+        return 2;
+    }
+    if (val[0] == 'F' && val[1] == '1' && val[2] >= '0' && val[2] <= '5' &&
+        val[3] == '\0') {
+        *fn = 10 + (val[2] - '0');
+        return 2;
+    }
+    if ((val[0] == '[' || val[0] == 'O') && val[1] != '\0') {
+        size_t len = strlen(val);
+        if (len < csi_size) {
+            memcpy(csi_buf, val, len);
+            csi_buf[len] = '\0';
+            return 4;
+        }
+        return 0;
+    }
+    if (strlen(val) == 1) {
+        *ch = (unsigned char)val[0];
+        return 1;
+    }
+    return 0;
+}
+
+/* keyconf_defaults: remplir `km` avec les mappings par défaut de yas. */
+void keyconf_defaults(KeyMap *km) {
+    memset(km, 0, sizeof(*km));
+    km->escape = KEYACT_ESC;
+    km->simple['\n'] = KEYACT_ENTER;
+    km->simple['\r'] = KEYACT_ENTER;
+    km->fkey[7] = KEYACT_SORT_NAME;
+    km->fkey[8] = KEYACT_SORT_EXT;
+    km->fkey[9] = KEYACT_SORT_SIZE;
+    km->fkey[12] = KEYACT_MOUSE_TOGGLE;
+    km->simple['d'] = KEYACT_SORT_DATE;
+    km->simple['D'] = KEYACT_SORT_DATE;
+    km->csi_count = 0;
+}
+
+static int csi_find(const KeyMap *km, const char *seq) {
+    for (int i = 0; i < km->csi_count; i++)
+        if (strcmp(km->csi_seqs[i], seq) == 0)
+            return i;
+    return -1;
+}
+
+/* keyconf_load: lire ~/.config/yas/yas.cfg (section [keys]) et surcharger
+ * les mappings par défaut. Retourne 0 si succes, -1 sinon. */
+int keyconf_load(KeyMap *km) {
+    char path[1024];
+    if (keyconf_config_path(path, sizeof(path)) != 0)
+        return -1;
+
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return -1;
+
+    int in_keys = 0;
+    char line[256];
+    while (fgets(line, sizeof(line), f)) {
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+            line[--len] = '\0';
+
+        if (len == 0 || line[0] == '#')
+            continue;
+
+        if (strcmp(line, "[keys]") == 0) {
+            in_keys = 1;
+            continue;
+        }
+        if (line[0] == '[') {
+            in_keys = 0;
+            continue;
+        }
+        if (!in_keys)
+            continue;
+
+        char *eq = strchr(line, '=');
+        if (!eq)
+            continue;
+        *eq = '\0';
+        char *name = line;
+        char *val = eq + 1;
+        while (*val == ' ')
+            val++;
+
+        int ch = 0, fn = 0;
+        char csi_buf[16] = "";
+        int type = parse_key_value(val, &ch, &fn, csi_buf, sizeof(csi_buf));
+        if (type == 0)
+            continue;
+
+        KeyAction act = KEYACT_NONE;
+        if (strcmp(name, "sort_name") == 0)
+            act = KEYACT_SORT_NAME;
+        else if (strcmp(name, "sort_ext") == 0)
+            act = KEYACT_SORT_EXT;
+        else if (strcmp(name, "sort_size") == 0)
+            act = KEYACT_SORT_SIZE;
+        else if (strcmp(name, "sort_date") == 0)
+            act = KEYACT_SORT_DATE;
+        else if (strcmp(name, "quit") == 0 || strcmp(name, "escape") == 0) {
+            if (type == 3)
+                km->escape = KEYACT_ESC;
+            continue;
+        } else {
+            continue; /* touche inconnue, ignoree */
+        }
+
+        if (type == 1)
+            km->simple[ch] = act;
+        else if (type == 2)
+            km->fkey[fn] = act;
+        else if (type == 3)
+            km->escape = act;
+        else if (type == 4) {
+            int idx = csi_find(km, csi_buf);
+            if (idx < 0 && km->csi_count < 8) {
+                idx = km->csi_count++;
+                strcpy(km->csi_seqs[idx], csi_buf);
+            }
+            if (idx >= 0)
+                km->csi_actions[idx] = act;
+        }
+    }
+    fclose(f);
+    return 0;
+}
+
+/* keyconf_lookup_simple: action configuree pour le caractere `ch`. */
+KeyAction keyconf_lookup_simple(const KeyMap *km, int ch) {
+    return km->simple[(unsigned char)ch];
+}
+
+/* keyconf_lookup_fkey: action configuree pour F(`n`). */
+KeyAction keyconf_lookup_fkey(const KeyMap *km, int n) {
+    if (n >= 1 && n <= 15)
+        return km->fkey[n];
+    return KEYACT_NONE;
+}
+
+/* keyconf_lookup_escape: action configuree pour ESC seul. */
+KeyAction keyconf_lookup_escape(const KeyMap *km) {
+    return km->escape;
+}
+
+/* keyconf_lookup_csi: action configuree pour la sequence post-ESC `seq`. */
+KeyAction keyconf_lookup_csi(const KeyMap *km, const char *seq) {
+    int idx = csi_find(km, seq);
+    if (idx < 0)
+        return KEYACT_NONE;
+    return km->csi_actions[idx];
+}

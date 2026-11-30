@@ -47,6 +47,8 @@ L'écran est divisé en **4 zones** :
 
 > **Note** : `q`/`Q` ne quitte plus l'application.
 > Utilisez `Échap` jusqu'à la sortie.
+> Toutes les touches sont reconfigurables dans
+> `~/.config/yas/yas.cfg` (section `[keys]`), lu au lancement.
 
 ---
 

@@ -14,7 +14,7 @@
 #include <unistd.h>
 
 static const char *config_dir_name = ".config/yas";
-static const char *config_file_name = "config";
+static const char *config_file_name = "yas.cfg";
 
 /* cwd_config_path: build the full path to the config file in buf. */
 static int cwd_config_path(char *buf, size_t n)
@@ -146,7 +146,9 @@ int cwd_load_win_size(int *rows, int *cols)
     return (got_rows && got_cols) ? 0 : -1;
 }
 
-/* cwd_save_win_size: save window size (rows, cols) to config file. */
+/* cwd_save_win_size: save window size (rows, cols) to config file.
+ * Preserve all existing lines (e.g. [keys] section) and only update
+ * last_dir, last_rows, last_cols. */
 int cwd_save_win_size(int rows, int cols)
 {
     if (rows <= 0 || cols <= 0)
@@ -158,18 +160,31 @@ int cwd_save_win_size(int rows, int cols)
     if (cwd_config_path(path, sizeof(path)) != 0)
         return -1;
 
-    /* Read existing config to preserve last_dir */
+    /* Charge toutes les lignes existantes pour les preservver. */
+    #define MAX_CFG_LINES 128
+    char lines[MAX_CFG_LINES][1024];
+    int line_count = 0;
+    int has_dir = 0, has_rows = 0, has_cols = 0;
     char existing_dir[1024] = "";
+
     FILE *f = fopen(path, "r");
     if (f) {
         char line[1024];
-        while (fgets(line, sizeof(line), f)) {
+        while (fgets(line, sizeof(line), f) && line_count < MAX_CFG_LINES) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+                line[--len] = '\0';
+            strcpy(lines[line_count], line);
             if (strncmp(line, "last_dir=", 9) == 0) {
-                char *val = line + 9;
-                val[strcspn(val, "\n")] = '\0';
-                strncpy(existing_dir, val, sizeof(existing_dir) - 1);
-                break;
+                strncpy(existing_dir, line + 9, sizeof(existing_dir) - 1);
+                existing_dir[sizeof(existing_dir) - 1] = '\0';
+                has_dir = 1;
+            } else if (strncmp(line, "last_rows=", 10) == 0) {
+                has_rows = 1;
+            } else if (strncmp(line, "last_cols=", 10) == 0) {
+                has_cols = 1;
             }
+            line_count++;
         }
         fclose(f);
     }
@@ -178,10 +193,28 @@ int cwd_save_win_size(int rows, int cols)
     if (!f)
         return -1;
 
-    if (*existing_dir)
+    /* Reecrit toutes les lignes, en mettant a jour last_dir/rows/cols. */
+    for (int i = 0; i < line_count; i++) {
+        if (strncmp(lines[i], "last_dir=", 9) == 0) {
+            if (*existing_dir)
+                fprintf(f, "last_dir=%s\n", existing_dir);
+        } else if (strncmp(lines[i], "last_rows=", 10) == 0) {
+            fprintf(f, "last_rows=%d\n", rows);
+        } else if (strncmp(lines[i], "last_cols=", 10) == 0) {
+            fprintf(f, "last_cols=%d\n", cols);
+        } else {
+            fprintf(f, "%s\n", lines[i]);
+        }
+    }
+    /* Ajoute les cles manquantes a la fin. */
+    if (!has_dir && *existing_dir)
         fprintf(f, "last_dir=%s\n", existing_dir);
-    fprintf(f, "last_rows=%d\n", rows);
-    fprintf(f, "last_cols=%d\n", cols);
+    if (!has_rows)
+        fprintf(f, "last_rows=%d\n", rows);
+    if (!has_cols)
+        fprintf(f, "last_cols=%d\n", cols);
+
     fclose(f);
     return 0;
+    #undef MAX_CFG_LINES
 }

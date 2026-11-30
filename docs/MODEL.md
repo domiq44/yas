@@ -12,10 +12,11 @@ ni aux couches supérieures.
 | `util` | `include/util.h`, `src/util.c` | `tests/test_util.c` (24) | 87 | 93% |
 | `entry` | `include/entry.h`, `src/entry.c` | `tests/test_entry.c` (9) | ~130 | 81% |
 | `layout` | `include/layout.h`, `src/layout.c` | `tests/test_layout.c` (3) | 30 | 96% |
-| `keymap` | `include/keymap.h`, `src/keymap.c` | `tests/test_keymap.c` (18) | 35 | 100% |
+| `keymap` | `include/keymap.h`, `src/keymap.c` | `tests/test_keymap.c` (19) | 35 | 100% |
+| `keyconf` | `include/keyconf.h`, `src/keyconf.c` | `tests/test_keyconf.c` (6) | ~130 | 100% |
 | `cwd` | `include/cwd.h`, `src/cwd.c` | `tests/test_cwd.c` (10) | 104 | 100% |
 
-**Total** : 5 modules, 64 tests, ~365 lignes, **90.6% lignes**, **100% fonctions**
+**Total** : 6 modules, 70 tests, ~500 lignes, **90.6% lignes**, **100% fonctions**
 
 ---
 
@@ -255,9 +256,70 @@ KeyAction keymap_from_char(int ch);
 
 ### Tests keymap
 
-`tests/test_keymap.c` — 18 tests : toutes flèches (CSI/SS3),
+`tests/test_keymap.c` — 19 tests : toutes flèches (CSI/SS3),
 Home/End, Page Up/Down, Alt+H/T, ESC seul, caractères simples,
 **F7/F8/F9/d (tri)** et F12.
+
+---
+
+## `keyconf` — Mapping de touches configurable
+
+**Rôle** : Lecture du fichier `~/.config/yas/yas.cfg` (section `[keys]`)
+pour surcharger les mappings de touches par défaut. Sans ncurses, donc
+testable unitairement.
+
+### Types keyconf
+
+```c
+typedef struct {
+    KeyAction simple[256];   /* par caractere simple ('d', '\n', ...) */
+    KeyAction fkey[16];      /* par touche fonction F1..F15 */
+    KeyAction escape;        /* par ESC seul */
+    char csi_seqs[8][16];    /* sequences post-ESC configurees (ex: "[A") */
+    KeyAction csi_actions[8];
+    int csi_count;
+} KeyMap;
+```
+
+### API keyconf
+
+```c
+// Remplit km avec les mappings par défaut de yas
+void keyconf_defaults(KeyMap *km);
+
+// Charge ~/.config/yas/yas.cfg (section [keys]) et surcharge les defaults
+int keyconf_load(KeyMap *km);
+
+// Recherche par touche simple, touche fonction, ESC ou sequence CSI
+KeyAction keyconf_lookup_simple(const KeyMap *km, int ch);
+KeyAction keyconf_lookup_fkey(const KeyMap *km, int n);
+KeyAction keyconf_lookup_escape(const KeyMap *km);
+KeyAction keyconf_lookup_csi(const KeyMap *km, const char *seq);
+```
+
+### Format du fichier ~/.config/yas/yas.cfg
+
+```ini
+[keys]
+sort_name = F7
+sort_ext  = F8
+sort_size = F9
+sort_date = d
+quit      = ESC
+```
+
+Les valeurs supportées sont :
+
+* `F1`..`F15` pour une touche fonction
+* `ESC` pour la touche Echap seule
+* une lettre simple (ex: `d`) pour une touche alphanumérique
+* `[A`, `[18~`, etc. pour une séquence post-ESC (CSI/SS3)
+
+### Tests keyconf
+
+`tests/test_keyconf.c` — 6 tests : mappings par défaut, surcharge
+sort_date, surcharge touche fonction, surcharge ESC, fichier absent,
+surcharge séquence CSI.
 
 ---
 
@@ -265,7 +327,7 @@ Home/End, Page Up/Down, Alt+H/T, ESC seul, caractères simples,
 
 **Rôle** : Permet à `app` de restaurer le répertoire de lancement à la sortie,
 et de persister le dernier répertoire visité + taille fenêtre entre sessions
-(`~/.config/yas/config`).
+(`~/.config/yas/yas.cfg`).
 
 ### API cwd
 

@@ -29,6 +29,7 @@ yas/
 │   ├── files_view.h
 │   ├── info_view.h
 │   ├── keymap.h
+│   ├── keyconf.h          # Mapping de touches configurable
 │   ├── layout.h
 │   ├── util.h
 │   └── view.h
@@ -41,6 +42,7 @@ yas/
 │   ├── files_view.c
 │   ├── info_view.c
 │   ├── keymap.c
+│   ├── keyconf.c          # Lecture ~/.config/yas/yas.cfg
 │   ├── layout.c
 │   ├── main.c
 │   ├── util.c
@@ -57,7 +59,7 @@ yas/
 
 | Couche | Modules | ncurses | Testable | Responsabilité |
 | -------- | --------- | --------- | ---------- | ---------------- |
-| Modèle | `util`, `entry`, `layout`, `keymap`, `cwd` | Non | Oui | Logique pure : formatage, répertoire, géométrie, clavier, CWD |
+| Modèle | `util`, `entry`, `layout`, `keymap`, `keyconf`, `cwd` | Non | Oui | Logique pure : formatage, répertoire, géométrie, clavier, mapping touches, CWD |
 | Vues | `view`, `banner`, `files_view`, `info_view`, `content_view` | Oui | Non | Dessin ncurses, fenêtres, rendu |
 | Application | `app`, `main` | Oui | Non | Orchestration, état global, boucle d'événements |
 
@@ -98,6 +100,7 @@ main
       ▼
 2. app_run(dir)
       ├─ cwd_save(initial_dir)           # Sauvegarde répertoire de lancement
+      ├─ keyconf_defaults + keyconf_load # Mapping touches (yas.cfg)
       ├─ chdir(dir) + dirlist_load()     # Charge répertoire (modèle entry)
       ├─ initscr() + keypad + mousemask  # Init ncurses
       ├─ create views (banner, files, info, content, view)
@@ -153,6 +156,7 @@ main
 | `entry` | Modèle répertoire | `Entry`, `DirList`, `SortMode` | `dirlist_load/free/count/dir_count/get`, `dirlist_sort`, `dirlist_sort_mode` |
 | `layout` | Géométrie terminal | `Layout` | `layout_compute(rows, cols)` |
 | `keymap` | Décodage clavier | `KeyAction` (enum) | `keymap_decode(seq, len)`, `keymap_from_char(ch)` |
+| `keyconf` | Mapping touches configurable | `KeyMap` | `keyconf_defaults`, `keyconf_load`, `keyconf_lookup_*` |
 | `cwd` | Répertoire courant | — | `cwd_save(buf, n)`, `cwd_restore(buf)` |
 
 ---

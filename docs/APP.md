@@ -104,6 +104,7 @@ app_run(dir)
 ├─ 1. INITIALISATION
 │   ├─ setlocale(LC_ALL, "")           // UTF-8 pour glyphes (scrollbar, hex)
 │   ├─ cwd_save(startdir)              // Sauvegarde répertoire lancement
+│   ├─ keyconf_defaults + keyconf_load # Mapping touches (yas.cfg)
 │   ├─ chdir(target) + getcwd(curdir)
 │   ├─ dirlist_load(&dl, curdir)       // Charge répertoire
 │   ├─ initial_dir = curdir
@@ -176,9 +177,12 @@ app_run(dir)
 | `KEY_F(7)` / `ESC [ 18 ~` | `read_action` / `keymap_decode` | `KEYACT_SORT_NAME` |
 | `KEY_F(8)` / `ESC [ 19 ~` | idem | `KEYACT_SORT_EXT` |
 | `KEY_F(9)` / `ESC [ 20 ~` | idem | `KEYACT_SORT_SIZE` |
-| `KEY_F(10)` / `ESC [ 21 ~` | idem | `KEYACT_SORT_DATE` |
+| `'d'` / `'D'` | `keymap_from_char` | `KEYACT_SORT_DATE` |
 | Autre | `keymap_from_char` | `KEYACT_NONE` |
 
+> Toutes ces affectations sont surchargeables dans
+> `~/.config/yas/yas.cfg` (section `[keys]`) via le module `keyconf`, lu
+> au lancement par `app_run`.
 > **Note** : `set_escdelay(50)` permet de distinguer ESC seul (50ms)
 > des séquences d'échappement. `keypad(TRUE)` active la traduction
 > ncurses des touches fonction (flèches, Home, End, PgUp, PgDn) et

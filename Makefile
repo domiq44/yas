@@ -36,7 +36,7 @@ OBJS        := $(patsubst src/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 TARGET      := yas
 
 # Library sources (ncurses-free, used by unit tests)
-LIB_SRCS     := src/util.c src/layout.c src/entry.c src/keymap.c src/cwd.c
+LIB_SRCS     := src/util.c src/layout.c src/entry.c src/keymap.c src/cwd.c src/keyconf.c
 LIB_OBJS     := $(patsubst src/%.c,$(OBJ_DIR)/%.o,$(LIB_SRCS))
 
 # Tests

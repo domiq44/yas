@@ -21,6 +21,7 @@
 #include "files_view.h"
 #include "info_view.h"
 #include "keymap.h"
+#include "keyconf.h"
 #include "layout.h"
 #include "util.h"
 
@@ -35,6 +36,7 @@ typedef struct {
   int last_rows;   /* Last known terminal rows (for config persistence) */
   int last_cols;   /* Last known terminal cols (for config persistence) */
   MEVENT mouse;
+  KeyMap keymap;   /* Mapping de touches configure (yas.cfg) */
   Banner banner;
   FilesView files;
   InfoView info;
@@ -140,19 +142,29 @@ static KeyAction read_action(App *app) {
     return KEYACT_HOME;
   case KEY_END:
     return KEYACT_END;
-  case KEY_F(12):
-    return KEYACT_MOUSE_TOGGLE;
   case KEY_F(7):
-    return KEYACT_SORT_NAME;
   case KEY_F(8):
-    return KEYACT_SORT_EXT;
   case KEY_F(9):
-    return KEYACT_SORT_SIZE;
+  case KEY_F(12):
+    {
+      int fn = 0;
+      if (ch == KEY_F(7)) fn = 7;
+      else if (ch == KEY_F(8)) fn = 8;
+      else if (ch == KEY_F(9)) fn = 9;
+      else fn = 12;
+      KeyAction ka = keyconf_lookup_fkey(&app->keymap, fn);
+      return ka != KEYACT_NONE ? ka :
+             (fn == 12 ? KEYACT_MOUSE_TOGGLE :
+              fn == 7 ? KEYACT_SORT_NAME :
+              fn == 8 ? KEYACT_SORT_EXT : KEYACT_SORT_SIZE);
+    }
   default:
     break;
   }
-  if (ch != 27)
-    return keymap_from_char(ch); /* plain key (ENTER, ...) */
+  if (ch != 27) {
+    KeyAction ka = keyconf_lookup_simple(&app->keymap, ch);
+    return ka != KEYACT_NONE ? ka : keymap_from_char(ch);
+  }
 
   /* Collect the bytes that follow ESC (short timeout for a lone ESC). */
   int seq[8];
@@ -162,7 +174,8 @@ static KeyAction read_action(App *app) {
   int c = getch();
   if (c == ERR) {
     timeout(1000);
-    return KEYACT_ESC; /* lone ESC -> quit */
+    KeyAction ka = keyconf_lookup_escape(&app->keymap);
+    return ka != KEYACT_NONE ? ka : KEYACT_ESC; /* lone ESC -> quit */
   }
   seq[len++] = c;
 
@@ -177,8 +190,21 @@ static KeyAction read_action(App *app) {
   timeout(1000);
 
   /* With keypad(TRUE) a lone ESC may be re-reported: treat it as ESC. */
-  if (len == 1 && seq[0] == 27)
-    return KEYACT_ESC;
+  if (len == 1 && seq[0] == 27) {
+    KeyAction ka = keyconf_lookup_escape(&app->keymap);
+    return ka != KEYACT_NONE ? ka : KEYACT_ESC;
+  }
+
+  /* Mapping configure pour cette sequence post-ESC (ex: [A, [18~). */
+  {
+    char seq_str[16] = "";
+    for (int i = 0; i < len; i++)
+      seq_str[i] = (char)seq[i];
+    seq_str[len] = '\0';
+    KeyAction ka = keyconf_lookup_csi(&app->keymap, seq_str);
+    if (ka != KEYACT_NONE)
+      return ka;
+  }
 
   return keymap_decode(seq, len);
 }
@@ -408,6 +434,11 @@ int app_run(const char *dir) {
   App app;
   memset(&app, 0, sizeof(app));
   app.mouse_enabled = 1; /* mouse capture on by default */
+
+  /* Chargement du mapping de touches (yas.cfg, sans ncurses). */
+  keyconf_defaults(&app.keymap);
+  keyconf_load(&app.keymap);
+
   if (!getcwd(app.curdir, sizeof(app.curdir))) {
     perror("getcwd");
     return EXIT_FAILURE;
