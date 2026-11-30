@@ -148,8 +148,6 @@ static KeyAction read_action(App *app) {
     return KEYACT_SORT_EXT;
   case KEY_F(9):
     return KEYACT_SORT_SIZE;
-  case KEY_F(11):
-    return KEYACT_SORT_DATE;
   default:
     break;
   }

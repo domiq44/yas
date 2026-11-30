@@ -25,7 +25,7 @@ clavier/souris complète.
   pour revenir)
 * **Tri intelligent** : dossiers d'abord, puis alphabétique (`strcoll`
   locale-aware). Tri par nom (F7, défaut), extension (F8), taille (F9) et
-  date (F11).
+  date ('d').
 * **Horloge temps réel** : bandeau avec date/heure rafraîchie chaque
   seconde
 * **Redimensionnement** : adaptation automatique au resize terminal
@@ -104,7 +104,7 @@ L'exécutable `yas` est créé à la racine du projet.
 | `↑` / `↓` | Navigation liste (ou défilement contenu en plein écran) |
 | `Page↑` / `Page↓` | Défilement par page |
 | `Home` / `End` | Première / dernière entrée |
-| `F7` / `F8` / `F9` / `F11` | Trier par nom / extension / taille / date |
+| `F7` / `F8` / `F9` / `d` | Trier par nom / extension / taille / date |
 | `Entrée` | Ouvrir : dossier (descendre) ou fichier (plein écran) |
 | `Échap` | Quitter plein écran → remonter → quitter au dossier initial |
 | `Alt+H` / `Alt+T` | Basculer mode hexadécimal ↔ texte (plein écran) |

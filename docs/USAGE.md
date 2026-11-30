@@ -40,7 +40,7 @@ L'écran est divisé en **4 zones** :
 | `↑` / `↓` | Liste / Plein écran | Déplacer sélection / Défiler contenu |
 | `Page↑` / `Page↓` | Liste / Plein écran | Défilement par page |
 | `Home` / `End` | Liste | Première / dernière entrée |
-| `F7`/`F8`/`F9`/`F11` | Liste | Trier nom/ext/taille/date |
+| `F7`/`F8`/`F9`/`d` | Liste | Trier nom/ext/taille/date |
 | `Entrée` | Liste | Ouvrir : dossier → descendre, Fichier → plein écran |
 | `Échap` | Plein écran / Liste | Quitter plein écran → Remonter → Quitter (au dossier initial) |
 | `Alt+H` / `Alt+T` | Plein écran | Basculer mode hexadécimal ↔ texte |

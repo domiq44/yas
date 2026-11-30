@@ -212,13 +212,21 @@ TEST(test_decode_f9) {
   CHECK_INT(a, KEYACT_SORT_SIZE);
 }
 
-/* test_decode_f11: ESC [ 23 ~ is F11 (sort by date). */
-TEST(test_decode_f11) {
-  /* Given the F11 sequence after ESC */
-  int seq[] = {'[', '2', '3', '~'};
-
+/* test_from_char_date_d: 'd' is SORT_DATE. */
+TEST(test_from_char_date_d) {
+  /* Given the letter d */
   /* When decoding it */
-  KeyAction a = keymap_decode(seq, 4);
+  KeyAction a = keymap_from_char('d');
+
+  /* Then it is the sort-by-date action */
+  CHECK_INT(a, KEYACT_SORT_DATE);
+}
+
+/* test_from_char_date_D: 'D' is SORT_DATE. */
+TEST(test_from_char_date_D) {
+  /* Given the letter D */
+  /* When decoding it */
+  KeyAction a = keymap_from_char('D');
 
   /* Then it is the sort-by-date action */
   CHECK_INT(a, KEYACT_SORT_DATE);
@@ -235,14 +243,15 @@ int main(void) {
   RUN(test_decode_unknown);
   RUN(test_from_char_enter_lf);
   RUN(test_from_char_enter_cr);
+  RUN(test_from_char_date_d);
+  RUN(test_from_char_date_D);
   RUN(test_from_char_other);
   RUN(test_from_char_quit);
   RUN(test_alt_h);
   RUN(test_alt_t);
-  RUN(test_decode_f12);
   RUN(test_decode_f7);
   RUN(test_decode_f8);
   RUN(test_decode_f9);
-  RUN(test_decode_f11);
+  RUN(test_decode_f12);
   TEST_MAIN();
 }

@@ -59,8 +59,6 @@ KeyAction keymap_decode(const int *seq, int len) {
           return KEYACT_SORT_EXT;   /* F8 */
         case 20:
           return KEYACT_SORT_SIZE;  /* F9 */
-        case 23:
-          return KEYACT_SORT_DATE;  /* F11 */
         default:
           break;
         }
@@ -79,8 +77,11 @@ KeyAction keymap_decode(const int *seq, int len) {
   return KEYACT_NONE;
 }
 
-/* keymap_from_char: map a plain character to an action (ENTER only). */
+/* keymap_from_char: map a plain character to an action
+ * ('d'/'D' -> SORT_DATE, '\n'/'\r' -> ENTER, else NONE). */
 KeyAction keymap_from_char(int ch) {
+  if (ch == 'd' || ch == 'D')
+    return KEYACT_SORT_DATE;
   if (ch == '\n' || ch == '\r')
     return KEYACT_ENTER;
   return KEYACT_NONE;

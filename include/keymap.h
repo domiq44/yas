@@ -36,8 +36,8 @@ typedef enum {
  * `seq[0..len-1]` are the characters after ESC; len == 0 means a lone ESC. */
 KeyAction keymap_decode(const int *seq, int len);
 
-/* keymap_from_char: decode a plain (non-ESC) character into an action
- * (ENTER for '\n'/'\r', KEYACT_NONE otherwise). */
+/* keymap_from_char: decode a plain character into an action
+ * ('d'/'D' -> SORT_DATE, '\n'/'\r' -> ENTER, KEYACT_NONE otherwise). */
 KeyAction keymap_from_char(int ch);
 
 #endif /* KEYMAP_H */
