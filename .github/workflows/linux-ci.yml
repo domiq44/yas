@@ -59,7 +59,7 @@ jobs:
           echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
           ccache -z
       - name: Restore CCache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.ccache
           key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
@@ -85,7 +85,7 @@ jobs:
           TAG: ${{ inputs.tag }}
       - name: Save CCache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.ccache
           key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
@@ -130,7 +130,7 @@ jobs:
           echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
           ccache -z
       - name: Restore CCache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.ccache
           key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
@@ -145,7 +145,7 @@ jobs:
         run: cmake --build build-asan -j && ctest --test-dir build-asan --output-on-failure
       - name: Save CCache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.ccache
           key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
@@ -167,7 +167,7 @@ jobs:
           echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
           ccache -z
       - name: Restore CCache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ~/.ccache
           key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
@@ -196,7 +196,7 @@ jobs:
           if-no-files-found: warn
       - name: Save CCache
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ~/.ccache
           key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
