@@ -1,10 +1,5 @@
 # build artifacts (objects, test binaries, coverage reports)
-/build/
-/build-rel/
-/build-cover/
-/build-cov/
-/build-san/
-/build-asan/
+/build*/
 /version.h
 /yas
 *.gcov
