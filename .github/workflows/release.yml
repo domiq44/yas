@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    uses: ./.github/workflows/linux-ci.yml
+    with:
+      package: true
+      tag: ${{ github.ref_name }}
+
+  windows:
+    uses: ./.github/workflows/windows-ci.yml
+    with:
+      package: true
+      tag: ${{ github.ref_name }}
+
+  publish:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Download Linux package
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-package
+          path: dist/linux
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+          path: dist/windows
+      - name: Verify Linux package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG#v}"
+          mkdir -p /tmp/verify
+          tar xzf "dist/linux/yas-$TAG-linux.tar.gz" -C /tmp/verify
+          ACTUAL="$(LD_LIBRARY_PATH="/tmp/verify/yas-$TAG-linux" /tmp/verify/yas-$TAG-linux/yas --version | awk '{print $3}')"
+          if [ "$ACTUAL" != "$VERSION" ]; then
+            echo "Version mismatch: expected $VERSION, got $ACTUAL" >&2
+            exit 1
+          fi
+      - name: Generate checksums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          ( cd dist/linux && sha256sum "yas-$TAG-linux.tar.gz" > "yas-$TAG-linux.tar.gz.sha256" )
+          ( cd dist/windows && sha256sum "yas-$TAG-windows.tar.gz" > "yas-$TAG-windows.tar.gz.sha256" )
+          ( cd dist/linux && sha256sum "yas-$TAG-linux.tar.gz"; cd ../windows && sha256sum "yas-$TAG-windows.tar.gz" ) > dist/SHA256SUMS
+      - name: Create or update release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Release $TAG" --generate-notes
+          fi
+          gh release upload "$TAG" \
+            "dist/linux/yas-$TAG-linux.tar.gz" \
+            "dist/linux/yas-$TAG-linux.tar.gz.sha256" \
+            "dist/windows/yas-$TAG-windows.tar.gz" \
+            "dist/windows/yas-$TAG-windows.tar.gz.sha256" \
+            "dist/SHA256SUMS" \
+            --clobber

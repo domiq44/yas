@@ -1,0 +1,98 @@
+name: Windows CI (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Build and upload the Windows release package.
+        type: boolean
+        default: false
+      tag:
+        description: Git tag used for the release archive name.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Set up MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ncurses mingw-w64-x86_64-pkg-config mingw-w64-x86_64-ccache
+          cache: true
+      - name: Configure CCache
+        shell: msys2 {0}
+        run: |
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
+          ccache -z
+      - name: Restore CCache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
+          restore-keys: |
+            yas-ccache-${{ runner.os }}-
+      - name: Configure
+        shell: msys2 {0}
+        run: CC="ccache gcc" cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ inputs.tag != '' && format('-DYAS_VERSION_OVERRIDE={0}', inputs.tag) || '' }}
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          cmake --build build -j 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
+      - name: Save CCache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
+      - name: Show build log on failure
+        if: failure()
+        shell: msys2 {0}
+        run: |
+          echo '## Build log (tail)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 120 build.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and run unit tests
+        shell: msys2 {0}
+        run: ctest --test-dir build --output-on-failure
+      - name: Package Windows release
+        if: inputs.package
+        shell: msys2 {0}
+        run: |
+          test -n "$TAG"
+          mkdir -p "package/yas-$TAG-windows"
+          cp build/yas.exe "package/yas-$TAG-windows/"
+          cp LICENSE "package/yas-$TAG-windows/"
+          # Runtime DLLs (ncursesw, pthread, libgcc) required on Windows.
+          for dll in libncursesw6.dll libwinpthread-1.dll libgcc_s_seh-1.dll; do
+            if [ -f "/mingw64/bin/$dll" ]; then
+              cp "/mingw64/bin/$dll" "package/yas-$TAG-windows/"
+            fi
+          done
+          tar czf "yas-$TAG-windows.tar.gz" -C package "yas-$TAG-windows"
+        env:
+          TAG: ${{ inputs.tag }}
+      - name: Upload Windows package
+        if: inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: yas-${{ inputs.tag }}-windows.tar.gz
+          if-no-files-found: error

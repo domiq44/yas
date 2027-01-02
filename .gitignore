@@ -1,0 +1,12 @@
+# build artifacts (objects, test binaries, coverage reports)
+/build/
+/build-rel/
+/build-cover/
+/build-cov/
+/build-san/
+/build-asan/
+/version.h
+/yas
+*.gcov
+
+# unit-test sources are kept; no generated binaries live in tests/ anymore

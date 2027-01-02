@@ -1,0 +1,6 @@
+#ifndef YAS_VERSION_H
+#define YAS_VERSION_H
+
+#define YAS_VERSION "@YAS_VERSION@"
+
+#endif /* YAS_VERSION_H */

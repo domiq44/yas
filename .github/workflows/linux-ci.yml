@@ -1,0 +1,202 @@
+name: Linux CI (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Build and upload the Linux release package.
+        type: boolean
+        default: false
+      tag:
+        description: Git tag used for the release archive name.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  quick-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Install quality tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc make cmake pkg-config libncurses-dev libncursesw5-dev clang-format clang-tidy cppcheck
+      - name: Format check
+        run: |
+          mapfile -t files < <(git ls-files '*.c' '*.h')
+          clang-format --dry-run --Werror "${files[@]}"
+      - name: Lint (clang-tidy, warnings as errors)
+        run: |
+          cmake -B build >/dev/null
+          for f in src/*.c; do
+            clang-tidy "$f" -checks='-*,bugprone-*,clang-analyzer-*,modernize-*,performance-*,portability-*' --warnings-as-errors= -- -Iinclude -Ibuild -std=c99 -D_POSIX_C_SOURCE=200809L || exit 1
+          done
+      - name: Static analysis (cppcheck)
+        run: cppcheck --enable=warning,style,performance,portability --std=c99 --suppress=missingIncludeSystem --suppress=unusedFunction --suppress=missingInclude -I include src/ tests/ --error-exitcode=1
+      - name: Validate markdown
+        run: npx --yes markdownlint-cli2@0.25.0 '**/*.md' AGENTS.md
+
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc cmake pkg-config libncurses-dev libncursesw5-dev ccache
+      - name: Configure CCache
+        run: |
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
+          ccache -z
+      - name: Restore CCache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
+          restore-keys: |
+            yas-ccache-${{ runner.os }}-
+      - name: Configure
+        run: CC="ccache gcc" cmake -B build -DCMAKE_BUILD_TYPE=Release ${{ inputs.tag != '' && format('-DYAS_VERSION_OVERRIDE={0}', inputs.tag) || '' }}
+      - name: Build
+        run: cmake --build build -j
+      - name: Build and run unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Verify package version
+        if: inputs.package
+        run: |
+          test -n "$TAG"
+          VERSION="${TAG#v}"
+          ACTUAL="$(./build/yas --version | awk '{print $3}')"
+          if [ "$ACTUAL" != "$VERSION" ]; then
+            echo "Version mismatch: expected $VERSION, got $ACTUAL" >&2
+            exit 1
+          fi
+        env:
+          TAG: ${{ inputs.tag }}
+      - name: Save CCache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
+      - name: Package Linux release
+        if: inputs.package
+        run: |
+          test -n "$TAG"
+          mkdir -p "package/yas-$TAG-linux"
+          cp build/yas "package/yas-$TAG-linux/"
+          cp LICENSE "package/yas-$TAG-linux/"
+          # Embarquer ncursesw/tinfo pour eviter les warnings du loader
+          # "no version information available" sur les cibles.
+          for lib in libncursesw.so.6 libtinfo.so.6; do
+            src=$(ldd build/yas | awk -v l="$lib" '$1 == l {print $3}')
+            if [ -n "$src" ] && [ -e "$src" ]; then cp -L "$src" "package/yas-$TAG-linux/$lib"; fi
+          done
+          tar czf "yas-$TAG-linux.tar.gz" -C package "yas-$TAG-linux"
+        env:
+          TAG: ${{ inputs.tag }}
+      - name: Upload Linux package
+        if: inputs.package
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-package
+          path: yas-${{ inputs.tag }}-linux.tar.gz
+          if-no-files-found: error
+
+  sanitize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc cmake pkg-config libncurses-dev libncursesw5-dev ccache
+      - name: Configure CCache
+        run: |
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
+          ccache -z
+      - name: Restore CCache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
+          restore-keys: |
+            yas-ccache-${{ runner.os }}-
+      - name: Configure sanitized build
+        run: CC="ccache gcc" cmake -B build-asan -DENABLE_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Build and run sanitizers
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: cmake --build build-asan -j && ctest --test-dir build-asan --output-on-failure
+      - name: Save CCache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
+
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc cmake pkg-config libncurses-dev libncursesw5-dev gcovr ccache
+      - name: Configure CCache
+        run: |
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
+          ccache -z
+      - name: Restore CCache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
+          restore-keys: |
+            yas-ccache-${{ runner.os }}-
+      - name: Configure coverage build
+        run: CC="ccache gcc" cmake -B build-cov -DENABLE_COVERAGE=ON -DCMAKE_BUILD_TYPE=Debug
+      - name: Run coverage
+        run: cmake --build build-cov -j && ctest --test-dir build-cov --output-on-failure
+      - name: Check coverage
+        run: |
+          gcovr build-cov --filter 'src/.*\.c' --print-summary \
+            --fail-under-line 80 --fail-under-function 95 \
+            --fail-under-branch 50 \
+            --html-details build-cov/coverage.html \
+            --cobertura build-cov/coverage.xml \
+            --cobertura-pretty
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            build-cov/coverage.html
+            build-cov/coverage.xml
+          if-no-files-found: warn
+      - name: Save CCache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: "yas-ccache-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', '**/*.c', '**/*.h') }}"
