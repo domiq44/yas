@@ -25,6 +25,7 @@
  * Sous POSIX, le mode est appliqué. */
 int yas_mkdir(const char *path, mode_t mode) {
 #ifdef _WIN32
+    (void)mode;
     if (mkdir(path) != 0 && errno != EEXIST) return -1;
 #else
     if (mkdir(path, mode) != 0 && errno != EEXIST) return -1;

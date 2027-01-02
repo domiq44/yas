@@ -120,16 +120,6 @@ static int cwd_unescape_dir(const char *src, char *buf, size_t n) {
     return 0;
 }
 
-/* cwd_restrict_config_perms: make the config file owner-only on POSIX. */
-static int cwd_restrict_config_perms(const char *path) {
-#ifndef _WIN32
-    return chmod(path, 0600) == 0 ? 0 : -1;
-#else
-    (void)path;
-    return 0;
-#endif
-}
-
 /* cwd_load_last_dir: load last visited directory from config file. */
 int cwd_load_last_dir(char *buf, size_t n) {
     char path[1024];
@@ -214,7 +204,9 @@ int cwd_save_last_dir(const char *dir) {
     }
 
     fclose(f);
-    if (cwd_restrict_config_perms(path) != 0) return -1;
+#ifndef _WIN32
+    if (chmod(path, 0600) != 0) return -1;
+#endif
     return 0;
 #undef MAX_CFG_LINES
 }
@@ -322,7 +314,9 @@ int cwd_save_win_size(int rows, int cols) {
     if (!has_cols) fprintf(f, "last_cols=%d\n", cols);
 
     fclose(f);
-    if (cwd_restrict_config_perms(path) != 0) return -1;
+#ifndef _WIN32
+    if (chmod(path, 0600) != 0) return -1;
+#endif
     return 0;
 #undef MAX_CFG_LINES
 }

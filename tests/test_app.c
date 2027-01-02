@@ -681,13 +681,6 @@ TEST(test_app_run_navigate_reload_error) {
     ncurses_stub_reset();
 }
 #endif /* YAS_REALLOC_WRAP_TEST */
-#endif /* !_WIN32 */
-
-#if defined(_WIN32)
-#include <stdio.h>
-#endif
-
-/* main: run all app tests, or skip explicitly on Windows. */
 /* test_app_run_arrow_keys_select_and_open: three DOWN keys then Enter open
  * the third file in the fullscreen viewer. */
 TEST(test_app_run_arrow_keys_select_and_open) {
@@ -734,6 +727,13 @@ TEST(test_app_run_arrow_keys_select_and_open) {
     ncurses_stub_reset();
 }
 
+#endif /* !_WIN32 */
+
+#if defined(_WIN32)
+#include <stdio.h>
+#endif
+
+/* main: run all app tests, or skip explicitly on Windows. */
 int main(void) {
 #if defined(_WIN32)
     printf("test_app: skipped on Windows (POSIX integration test)\n");
