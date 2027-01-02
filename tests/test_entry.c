@@ -205,9 +205,9 @@ TEST(test_dirlist_get_out_of_range) {
 }
 
 #if !defined(_WIN32)
-/* test_dirlist_lstat_symlink: lstat does not follow symlinks; a broken
- * symlink is a non-directory entry with the link's own size. */
-TEST(test_dirlist_lstat_symlink) {
+/* test_dirlist_broken_symlink: stat follows symlinks; a broken symlink is a
+ * non-directory entry with size 0. */
+TEST(test_dirlist_broken_symlink) {
     /* Given a directory containing a broken symlink */
     remove_dir(TDIR);
     make_dir(TDIR);
@@ -233,8 +233,47 @@ TEST(test_dirlist_lstat_symlink) {
     CHECK(e != NULL);
     if (e == NULL) return;
     CHECK_INT(e->is_dir, 0);
-    /* lstat reports the link's own size, not the target's */
-    CHECK_INT(e->size, (int)strlen(target));
+    /* stat fails for the missing target, so the entry has size 0 */
+    CHECK_INT(e->size, 0);
+
+    dirlist_free(&dl);
+}
+
+/* test_dirlist_follow_symlink_directory: stat follows symlinks; a link to a
+ * directory is listed as a directory. */
+TEST(test_dirlist_follow_symlink_directory) {
+    /* Given a directory with a target directory and a symlink to it */
+    remove_dir(TDIR);
+    make_dir(TDIR);
+    char target[512], link[512];
+    snprintf(target, sizeof target, "%s/target", TDIR);
+    snprintf(link, sizeof link, "%s/link", TDIR);
+    CHECK_INT(mkdir(target, 0700), 0);
+    CHECK_INT(symlink(target, link), 0);
+
+    DirList dl = {0};
+
+    /* When loading the directory list */
+    dirlist_load(&dl, TDIR);
+
+    /* Then the symlink is listed as a directory with the target metadata */
+    const Entry *e = NULL;
+    for (int i = 0; i < dirlist_count(&dl); i++) {
+        const Entry *c = dirlist_get(&dl, i);
+        if (strcmp(c->name, "link") == 0) {
+            e = c;
+            break;
+        }
+    }
+    CHECK(e != NULL);
+    if (e == NULL) {
+        dirlist_free(&dl);
+        return;
+    }
+    CHECK_INT(e->is_dir, 1);
+    struct stat st;
+    CHECK_INT(stat(target, &st), 0);
+    CHECK_INT(e->size, (int)st.st_size);
 
     dirlist_free(&dl);
 }
@@ -400,7 +439,9 @@ TEST(test_dirlist_load_path_too_long) {
 /* test_dirlist_load_name_max: a 255-char filename is stored untruncated.
  * POSIX NAME_MAX is 255 and Entry.name has room for the terminator. */
 TEST(test_dirlist_load_name_max) {
-    /* Given a directory containing a file whose name is the POSIX maximum */
+    /* Given an empty directory containing a file whose name is the POSIX maximum */
+    remove_dir(TDIR);
+    make_dir(TDIR);
     char name[256];
     memset(name, 'x', sizeof name - 1);
     name[255] = '\0';
@@ -663,7 +704,9 @@ int main(void) {
     RUN(test_realloc_fail_disable_restores_allocation);
 #endif
 #if !defined(_WIN32)
-    RUN(test_dirlist_lstat_symlink);
+    RUN(test_dirlist_broken_symlink);
+    RUN(test_dirlist_follow_symlink_directory);
+    RUN(test_dirlist_load_name_max);
 #endif
     RUN(test_dirlist_grows_beyond_initial_cap);
     RUN(test_dirlist_sort_default);

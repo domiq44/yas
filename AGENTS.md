@@ -80,14 +80,14 @@ documentation du projet.
 
 - **Un seul scénario par méthode de test** (un `TEST` = un Given/When/Then).
 - Un helper `given_*()` peut factoriser la partie Arrange partagée.
-- Les tests ne doivent couvrir que des modules sans dépendance ncurses.
+- Les modules sans ncurses sont testés directement ; les modules ncurses et les helpers sont testés via le stub ncurses (`tests/support/ncurses_stub.*`).
 
 ### Couverture et limites
 
-- Couverture actuelle (gcovr, `src/`) : modèle 87.7 % lignes / 97.0 % fonctions / 68.4 % branches ; vues via stub 99.1 / 100 / 59.5 ; `app` 54.2 / 83.3 / 29.3. Seuil CI sur tout `src/` : ≥80 % lignes, ≥95 % fonctions, ≥50 % branches (actuel 81.6 / 96.3 / 56.4).
+- Couverture actuelle (gcovr, `src/`) : modèle 89.7 % lignes / 97.1 % fonctions / 69.3 % branches ; vues via stub 99.0 / 100 / 62.5 ; `app` 71.1 / 94.4 / 41.8. Seuil CI sur tout `src/` : ≥80 % lignes, ≥95 % fonctions, ≥50 % branches (actuel 87.0 / 97.9 / 61.1). L'objectif de 70 % de branches pour `app` n'est pas atteint ; le seuil CI de 50 % est respecté.
 - `test_app` est POSIX-only (`/tmp`, `mkdtemp`, `setenv`, `getcwd`) ; sur Windows, il est ignoré (exit 77), donc l'intégration `app_run` n'est pas exécutée sous Windows.
 - Certains tests utilisent des API POSIX et sont ignorés/protégés sous Windows ; le wrapper d'échec `realloc` est spécifique à l'éditeur de liens GNU/Linux.
-- La couverture est mesurée sous Linux avec gcovr sur `src/` ; `main` n'est pas couvert et les vues utilisent le stub ncurses. Le gate CI porte sur `src/`, pas sur les tests.
+- La couverture est mesurée sous Linux avec gcovr sur `src/` ; le symbole `main` n'est pas couvert, mais `yas_main` l'est (`main.c` 76 % de lignes), et les vues utilisent le stub ncurses. Le gate CI porte sur `src/`, pas sur les tests.
 
 ## 5. Style C
 

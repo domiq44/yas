@@ -262,6 +262,7 @@ void content_view_render(ContentView *cv, const Entry *sel);
 * **Placeholders** si `sel` NULL / dossier / erreur open :
   * `sel == NULL` → `"(no selection)"`
   * `sel->is_dir` → `"(directory)"`
+  * non regular (`stat`/FIFO/socket...) → `"(not a regular file)"`
   * `fopen` échoue → `"(cannot open file)"`
 * **Mode texte** (`hexmode=0`) :
   * `getline()` lecture fichier, skip `scroll` premières lignes
@@ -275,6 +276,9 @@ void content_view_render(ContentView *cv, const Entry *sel);
     wide-char)
   * `total` = `(size + 15) / 16` rangées (pour scrollbar)
 * **Scrollbar** identique à `files_view` (colonne `inner_width`)
+* **Cache** : le contenu n'est relu que si le chemin, la taille, la mtime,
+  le mode hex, le scroll ou la géométrie changent ; un changement de
+  sélection réinitialise le scroll et le cache.
 * **Plein écran** : géré par `app` → `content_view_resize` sur tout
   l'espace sous bandeau
 
@@ -421,7 +425,7 @@ qui remplace les appels ncurses réels par des doubles sans terminal.
 | `banner` | `include/banner.h`, `src/banner.c` | 3 | `tests/test_banner.c` |
 | `files_view` | `include/files_view.h`, `src/files_view.c` | 5 | `tests/test_files_view.c` |
 | `info_view` | `include/info_view.h`, `src/info_view.c` | 3 | `tests/test_info_view.c` |
-| `content_view` | `include/content_view.h`, `src/content_view.c` | 19 | `tests/test_content_view.c` |
+| `content_view` | `include/content_view.h`, `src/content_view.c` | 24 | `tests/test_content_view.c` |
 | `help_view` | `include/help_view.h`, `src/help_view.c` | 5 | `tests/test_help_view.c` |
 | `status` | `include/status.h`, `src/status.c` | 4 | `tests/test_status.c` |
 | UTF-8 helpers (`include/utf8_console.h`, impl. ailleurs) | — | 5 | `tests/test_utf8_console.c` |

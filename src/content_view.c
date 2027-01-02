@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <wchar.h>
 
 /* content_view_create: initialise the view geometry. */
@@ -20,6 +21,8 @@ void content_view_create(ContentView *cv, int h, int w, int y, int x) {
     cv->scroll = 0;
     cv->hexmode = 0;
     cv->total = 0;
+    cv->current_path[0] = '\0';
+    cv->current_valid = 0;
 }
 
 /* content_view_destroy: destroy the underlying window. */
@@ -29,6 +32,8 @@ void content_view_destroy(ContentView *cv) { view_destroy(&cv->view); }
 void content_view_resize(ContentView *cv, int h, int w, int y, int x) {
     view_destroy(&cv->view);
     view_create(&cv->view, h, w, y, x);
+    cv->current_path[0] = '\0';
+    cv->current_valid = 0;
 }
 
 /* content_view_scroll: shift the view by `delta` lines (clamped at top). */
@@ -52,6 +57,23 @@ void content_view_set_hex(ContentView *cv, int hex) {
 void content_view_toggle_hex(ContentView *cv) {
     cv->hexmode = !cv->hexmode;
     cv->scroll = 0;
+}
+
+/* content_view_reset_selection: reset scroll and the content cache when the
+ * rendered selection disappears or changes kind. */
+static void content_view_reset_selection(ContentView *cv) {
+    cv->scroll = 0;
+    cv->current_path[0] = '\0';
+    cv->current_valid = 0;
+}
+
+/* content_view_cache_valid: true when the window still shows exactly the
+ * requested content (same file, metadata, mode, scroll and geometry). */
+static int content_view_cache_valid(const ContentView *cv, const Entry *sel, const struct stat *st,
+                                    int inner_h, int inner_w) {
+    return cv->current_valid && strcmp(sel->path, cv->current_path) == 0 && cv->current_hex == cv->hexmode &&
+           cv->current_size == st->st_size && cv->current_mtime == st->st_mtime &&
+           cv->current_scroll == cv->scroll && cv->current_h == inner_h && cv->current_w == inner_w;
 }
 
 /* content_view_draw_scrollbar: draw the vertical scrollbar on the right. */
@@ -102,18 +124,36 @@ void content_view_render(ContentView *cv, const Entry *sel) {
     if (inner_h < 1) return;
 
     if (!sel) {
+        content_view_reset_selection(cv);
         cv->total = 0;
         yas_print_utf8(cv->view.win, 1, 1, "(no selection)");
         return;
     }
     if (sel->is_dir) {
+        content_view_reset_selection(cv);
         cv->total = 0;
         yas_print_utf8(cv->view.win, 1, 1, "(directory)");
         return;
     }
 
+    struct stat st;
+    if (stat(sel->path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        content_view_reset_selection(cv);
+        cv->total = 0;
+        yas_print_utf8(cv->view.win, 1, 1, "(not a regular file)");
+        return;
+    }
+
+    if (content_view_cache_valid(cv, sel, &st, inner_h, inner_w)) return;
+
+    if (strcmp(sel->path, cv->current_path) != 0) {
+        cv->scroll = 0;
+        snprintf(cv->current_path, sizeof(cv->current_path), "%s", sel->path);
+    }
+
     FILE *f = fopen(sel->path, cv->hexmode ? "rb" : "r");
     if (!f) {
+        content_view_reset_selection(cv);
         cv->total = 0;
         yas_print_utf8(cv->view.win, 1, 1, "(cannot open file)");
         return;
@@ -141,6 +181,14 @@ void content_view_render(ContentView *cv, const Entry *sel) {
             off += 16;
         }
         fclose(f);
+        cv->total = total;
+        cv->current_size = st.st_size;
+        cv->current_mtime = st.st_mtime;
+        cv->current_hex = cv->hexmode;
+        cv->current_scroll = cv->scroll;
+        cv->current_h = inner_h;
+        cv->current_w = inner_w;
+        cv->current_valid = 1;
         content_view_draw_scrollbar(cv, total, inner_h, inner_w);
         return;
     }
@@ -164,6 +212,13 @@ void content_view_render(ContentView *cv, const Entry *sel) {
         total++;
     }
     cv->total = total;
+    cv->current_size = st.st_size;
+    cv->current_mtime = st.st_mtime;
+    cv->current_hex = cv->hexmode;
+    cv->current_scroll = cv->scroll;
+    cv->current_h = inner_h;
+    cv->current_w = inner_w;
+    cv->current_valid = 1;
     free(line);
     fclose(f);
     content_view_draw_scrollbar(cv, total, inner_h, inner_w);

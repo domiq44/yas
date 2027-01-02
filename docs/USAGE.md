@@ -110,9 +110,9 @@ se recalculent instantanément.
 * `.` : Masqué (courant)
 * Dossiers : affichés avec `<dir>` à la place de la taille
 * Fichiers binaires : mode hex recommandé (`Alt+H`)
-* Liens symboliques : `lstat` est utilisé, donc les liens ne sont pas suivis ;
-  un lien apparaît comme un fichier (non-dossier) avec sa propre taille, même
-  si la cible est un répertoire ou n'existe plus.
+* Liens symboliques : `stat` est utilisé, donc les liens sont suivis ; un
+  lien vers un dossier est navigable, et un lien cassé est listé comme un
+  fichier de taille 0.
 
 ---
 

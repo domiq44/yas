@@ -10,15 +10,15 @@ ni aux couches supérieures.
 | Module | Fichiers | Tests |
 | ------ | -------- | ----- |
 | `util` | `include/util.h`, `src/util.c` | `tests/test_util.c` (31) |
-| `entry` | `include/entry.h`, `src/entry.c` | `tests/test_entry.c` (19) |
+| `entry` | `include/entry.h`, `src/entry.c` | `tests/test_entry.c` (21) |
 | `layout` | `include/layout.h`, `src/layout.c` | `tests/test_layout.c` (4) |
 | `keymap` | `include/keymap.h`, `src/keymap.c` | `tests/test_keymap.c` (24) |
 | `keyconf` | `include/keyconf.h`, `src/keyconf.c` | `tests/test_keyconf.c` (13) |
-| `cwd` | `include/cwd.h`, `src/cwd.c` | `tests/test_cwd.c` (11) |
+| `cwd` | `include/cwd.h`, `src/cwd.c` | `tests/test_cwd.c` (14) |
 | `platform` | `include/platform.h`, `src/platform.c` | `tests/test_platform.c` (13) |
 | `main` | `include/main.h`, `src/main.c` | `tests/test_main.c` (10) |
 
-**Total modèle** : 8 modules, 125 tests (sans ncurses).
+**Total modèle** : 8 modules, 130 tests (sans ncurses).
 
 ## Vues ncurses — testées via le stub
 
@@ -28,18 +28,18 @@ ni aux couches supérieures.
 | `banner` | `include/banner.h`, `src/banner.c` | 3 | `tests/test_banner.c` |
 | `files_view` | `include/files_view.h`, `src/files_view.c` | 5 | `tests/test_files_view.c` |
 | `info_view` | `include/info_view.h`, `src/info_view.c` | 3 | `tests/test_info_view.c` |
-| `content_view` | `include/content_view.h`, `src/content_view.c` | 21 | `tests/test_content_view.c` |
+| `content_view` | `include/content_view.h`, `src/content_view.c` | 24 | `tests/test_content_view.c` |
 | `help_view` | `include/help_view.h`, `src/help_view.c` | 5 | `tests/test_help_view.c` |
 | `status` | `include/status.h`, `src/status.c` | 4 | `tests/test_status.c` |
 | UTF-8 helpers (`yas_utf8_to_console` dans `platform.c`, `yas_add_utf8_str`/`yas_print_utf8` dans `help_view.c`) | `include/utf8_console.h` | 5 | `tests/test_utf8_console.c` |
 
-**Total vues/helpers** : 8 modules, 51 tests via le stub ncurses.
+**Total vues/helpers** : 8 modules, 54 tests via le stub ncurses.
 
-**Total projet** : 126 tests modèle + 51 tests vues/helpers (stub) + 11 tests
-d'intégration `app` = **188 tests** ; `main` est testé (10 tests dans
+**Total projet** : 130 tests modèle + 54 tests vues/helpers (stub) + 12 tests
+d'intégration `app` = **196 tests** ; `main` est testé (10 tests dans
 `test_main`).
 
-`test_app` est POSIX-only (`/tmp`, `mkdtemp`, `setenv`, `getcwd`) ; sur Windows, il est ignoré explicitement (exit 77 + `SKIP_RETURN_CODE`) : le target compile toujours `app.c`/UI, mais l'intégration `app_run` n'est pas exécutée. `test_keyconf` et `test_cwd` sont compilés en stubs vides sur Windows ; les autres suites, dont `test_utf8_console` et `test_content_view` (qui utilise `TEMP` sous Windows), sont exécutées. Le décompte 188 est donc valable sur Linux.
+`test_app` est POSIX-only (`/tmp`, `mkdtemp`, `setenv`, `getcwd`) ; sur Windows, il est ignoré explicitement (exit 77 + `SKIP_RETURN_CODE`) : le target compile toujours `app.c`/UI, mais l'intégration `app_run` n'est pas exécutée. `test_keyconf` et `test_cwd` sont compilés en stubs vides sur Windows ; les autres suites, dont `test_utf8_console` et `test_content_view` (qui utilise `TEMP` sous Windows), sont exécutées. Le décompte 196 est donc valable sur Linux.
 
 ---
 
@@ -163,23 +163,24 @@ void dirlist_sort(DirList *dl, SortMode mode);
 * **`.` ignoré**, `..` ajouté (sauf à `/` racine)
 * **Allocation** : `calloc(64)` → `realloc` ×2 si plein
 * **Erreurs** : `opendir`/allocation/`realloc` → `-1` (liste vidée, pas d'`exit`) ;
-  `lstat` échoue → size=0, ctime=now, is_dir=0. Les liens symboliques ne sont
-  pas suivis : un lien apparaît comme un fichier (is_dir=0) avec sa propre taille.
-  Le chargement travaille sur une liste temporaire et ne remplace `dl`
-  qu'en cas de succès ; `dl` doit donc être vide à l'entrée.
+  `stat` échoue → size=0, ctime=now, is_dir=0. Les liens symboliques sont
+  suivis : un lien vers un dossier est un dossier, et un lien cassé est un
+  fichier de taille 0. Le chargement travaille sur une liste temporaire et ne
+  remplace `dl` qu'en cas de succès ; `dl` doit donc être vide à l'entrée.
 * **Modes de tri** : nom (défaut), extension, taille, date.
   Les dossiers restent toujours en tête de liste.
 
 ### Tests entry
 
-`tests/test_entry.c` — 19 tests : chargement OK, chemin inexistant (-1),
+`tests/test_entry.c` — 21 tests : chargement OK, chemin inexistant (-1),
 chemin trop long (-1/ENAMETOOLONG), remplacement d’une liste existante,
 échec qui libère/vide l’ancienne liste, échec de `realloc` en cours de
 liste, échec de `realloc` pour l’entrée `".."`, restauration normale de
 `realloc` après échec, tri dossiers premiers, `..` présent/absent, get hors
 bornes, free, croissement au-delà de la capacité initiale, tri par défaut
 (nom), tri par extension, tri par taille, tri par date, arguments NULL,
-liste vide, et `lstat` sur lien symbolique (POSIX).
+liste vide, nom de 255 caractères non tronqué (POSIX), lien cassé (POSIX),
+et lien vers dossier suivi (POSIX).
 
 ---
 
@@ -442,19 +443,25 @@ cwd_save(startdir, sizeof(startdir));  // Au démarrage
 `app_run` : la taille n'est pas restaurée au démarrage, pour éviter de
 redimensionner le terminal.
 
+Les chemins contenant `\n` ou `\r` sont échappés (`\\`, `\n`, `\r`) avec le
+marqueur `last_dir_escaped=1` ; sans ce marqueur, les séquences sont
+littérales pour préserver la compatibilité avec les anciens fichiers. Le
+fichier de configuration est ajusté en mode `0600` sous POSIX.
+
 ### Tests cwd
 
-`tests/test_cwd.c` — 11 tests : save/restore roundtrip,
+`tests/test_cwd.c` — 14 tests : save/restore roundtrip,
 buffer trop petit, chemin invalide, config roundtrip, config manquant, save vide,
-win size roundtrip, win size missing, win size invalide, win size preserve dir,
-win size valeurs invalides rejetees.
+permissions 0600, roundtrip caractères de contrôle, séquences littérales sans
+marqueur, win size roundtrip, win size missing, win size invalide, win size
+preserve dir, win size valeurs invalides rejetees.
 
 ---
 
 ## Lancer les tests
 
 ```bash
-# Tous les tests (188)
+# Tous les tests (196)
 ctest --test-dir build --output-on-failure
 
 # Un module spécifique

@@ -201,6 +201,6 @@ main
 
 1. **SRP strict** : un module = une raison de changer
 2. **Séparation modèle/vue** : le modèle ne sait pas qu'il est affiché
-3. **Testabilité** : tous les modules du modèle sont couverts par des tests unitaires (188 tests : 126 modèle, 51 vues/helpers, 11 app)
+3. **Testabilité** : tous les modules du modèle sont couverts par des tests unitaires (196 tests : 130 modèle, 54 vues/helpers, 12 app)
 4. **Robustesse** : dimensions ≥ 1, `newwin` jamais NULL, gestion erreurs `chdir`/`opendir`/`malloc`
 5. **Zéro dépendance circulaire** : graphe de dépendances acyclique descendant

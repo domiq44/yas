@@ -326,6 +326,118 @@ TEST(test_content_view_scroll_to_end_placeholder) {
     teardown_content_view();
 }
 
+/* test_content_view_render_resets_scroll_on_selection_change: switching to a
+ * shorter file resets the scroll and shows its first lines. */
+TEST(test_content_view_render_resets_scroll_on_selection_change) {
+    /* Given a long file and a short file */
+    yas_mkdir(TDIR, 0700);
+    char long_path[1024], short_path[1024];
+    snprintf(long_path, sizeof long_path, "%s/long.txt", TDIR);
+    snprintf(short_path, sizeof short_path, "%s/short.txt", TDIR);
+    char long_content[256];
+    for (int i = 0; i < 20; i++)
+        snprintf(long_content + strlen(long_content), sizeof long_content - strlen(long_content), "line %d\n",
+                 i);
+    make_file(long_path, long_content);
+    make_file(short_path, "one\ntwo\n");
+
+    setup_content_view();
+    Entry long_entry, short_entry;
+    memset(&long_entry, 0, sizeof long_entry);
+    memset(&short_entry, 0, sizeof short_entry);
+    snprintf(long_entry.name, sizeof long_entry.name, "long.txt");
+    snprintf(long_entry.path, sizeof long_entry.path, "%s", long_path);
+    long_entry.size = (off_t)strlen(long_content);
+    snprintf(short_entry.name, sizeof short_entry.name, "short.txt");
+    snprintf(short_entry.path, sizeof short_entry.path, "%s", short_path);
+    short_entry.size = 8;
+    ContentView cv;
+    content_view_create(&cv, 20, 60, 5, 30); /* inner height 18 */
+
+    /* When rendering the long file, scrolling to its end, then the short file */
+    content_view_render(&cv, &long_entry);
+    content_view_scroll_to_end(&cv);
+    content_view_render(&cv, &long_entry);
+    CHECK_INT(cv.scroll, 2);
+    content_view_render(&cv, &short_entry);
+
+    /* Then the scroll is reset and the short file starts at its first line */
+    CHECK_INT(cv.scroll, 0);
+    const char *line = ncurses_stub_window_line(cv.view.win, 1);
+    CHECK(line != NULL);
+    CHECK(strstr(line, "one") != NULL);
+
+    content_view_destroy(&cv);
+    teardown_content_view();
+}
+
+/* test_content_view_cache_invalidates_on_size_change: rewriting the file
+ * invalidates the cache and reloads the new content. */
+TEST(test_content_view_cache_invalidates_on_size_change) {
+    /* Given a cached text file */
+    yas_mkdir(TDIR, 0700);
+    char path[1024];
+    snprintf(path, sizeof path, "%s/cache.txt", TDIR);
+    make_file(path, "one\ntwo\n");
+
+    setup_content_view();
+    Entry e;
+    memset(&e, 0, sizeof e);
+    snprintf(e.name, sizeof e.name, "cache.txt");
+    snprintf(e.path, sizeof e.path, "%s", path);
+    e.size = 8;
+    ContentView cv;
+    content_view_create(&cv, 20, 60, 5, 30);
+
+    /* When rendering it, then rewriting it with different content */
+    content_view_render(&cv, &e);
+    make_file(path, "changed\ntwo\nthree\n");
+    content_view_render(&cv, &e);
+
+    /* Then the new content is shown and the total is updated */
+    const char *line = ncurses_stub_window_line(cv.view.win, 1);
+    CHECK(line != NULL);
+    CHECK(strstr(line, "changed") != NULL);
+    CHECK_INT(cv.total, 3);
+
+    content_view_destroy(&cv);
+    teardown_content_view();
+}
+
+#if !defined(_WIN32)
+/* test_content_view_render_non_regular_file: a FIFO is not opened as content. */
+TEST(test_content_view_render_non_regular_file) {
+    /* Given a FIFO instead of a regular file */
+    yas_mkdir(TDIR, 0700);
+    char fifo[1024];
+    snprintf(fifo, sizeof fifo, "%s/non_regular_fifo", TDIR);
+    unlink(fifo);
+    CHECK_INT(mkfifo(fifo, 0600), 0);
+
+    setup_content_view();
+    Entry e;
+    memset(&e, 0, sizeof e);
+    snprintf(e.name, sizeof e.name, "non_regular_fifo");
+    snprintf(e.path, sizeof e.path, "%s", fifo);
+    e.size = 0;
+    ContentView cv;
+    content_view_create(&cv, 20, 60, 5, 30);
+
+    /* When rendering the FIFO */
+    content_view_render(&cv, &e);
+
+    /* Then it is rejected instead of being read/blocked */
+    const char *line = ncurses_stub_window_line(cv.view.win, 1);
+    CHECK(line != NULL);
+    CHECK(strstr(line, "not a regular file") != NULL);
+    CHECK_INT(cv.total, 0);
+
+    content_view_destroy(&cv);
+    teardown_content_view();
+    unlink(fifo);
+}
+#endif
+
 /* test_content_view_render_directory: affiche le placeholder pour un dossier. */
 TEST(test_content_view_render_directory) {
     /* Given a content view */
@@ -485,6 +597,11 @@ int main(void) {
     RUN(test_content_view_scroll_to_end_placeholder);
     RUN(test_content_view_render_hex_scrollbar);
     RUN(test_content_view_render_directory);
+    RUN(test_content_view_render_resets_scroll_on_selection_change);
+    RUN(test_content_view_cache_invalidates_on_size_change);
+#if !defined(_WIN32)
+    RUN(test_content_view_render_non_regular_file);
+#endif
     RUN(test_content_view_resize);
     RUN(test_sanitize_text_plain);
     RUN(test_sanitize_text_control);

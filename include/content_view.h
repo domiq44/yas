@@ -16,6 +16,14 @@ typedef struct {
     int scroll;
     int hexmode;
     int total; /* total lines/rows of the current content (0 before first render) */
+    char current_path[1024];
+    off_t current_size;
+    time_t current_mtime;
+    int current_hex;
+    int current_scroll;
+    int current_h;
+    int current_w;
+    int current_valid;
 } ContentView;
 
 /* content_view_create: create the view at the given geometry. */

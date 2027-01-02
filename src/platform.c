@@ -32,15 +32,8 @@ int yas_mkdir(const char *path, mode_t mode) {
     return 0;
 }
 
-/* yas_stat: récupère les métadonnées sans suivre les liens symboliques.
- * Sous POSIX, utilise lstat ; sous Windows, utilise stat. */
-int yas_stat(const char *path, struct stat *st) {
-#ifdef _WIN32
-    return stat(path, st);
-#else
-    return lstat(path, st);
-#endif
-}
+/* yas_stat: récupère les métadonnées en suivant les liens symboliques. */
+int yas_stat(const char *path, struct stat *st) { return stat(path, st); }
 
 /* yas_path_sep: retourne le séparateur de chemin de l'OS. */
 char yas_path_sep(void) {

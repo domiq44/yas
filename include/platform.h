@@ -15,10 +15,8 @@
  * Équivalent portable de mkdir(path, mode). */
 int yas_mkdir(const char *path, mode_t mode);
 
-/* yas_stat: remplit st avec les métadonnées du fichier.
- * Sous POSIX, utilise lstat (ne suit pas les liens symboliques) ;
- * sous Windows, utilise stat (suit les liens symboliques).
- * Retourne 0 en cas de succès, -1 en cas d'erreur. */
+/* yas_stat: remplit st avec les métadonnées du fichier en suivant les liens
+ * symboliques. Retourne 0 en cas de succès, -1 en cas d'erreur. */
 int yas_stat(const char *path, struct stat *st);
 
 /* yas_path_sep: retourne le séparateur de chemin de l'OS ('/' ou '\\'). */

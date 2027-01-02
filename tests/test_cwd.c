@@ -142,6 +142,84 @@ TEST(test_cwd_save_last_dir_empty) {
     TEST_SETENV("HOME", old_home);
 }
 
+/* test_cwd_save_last_dir_permissions: the config file is owner-only. */
+TEST(test_cwd_save_last_dir_permissions) {
+    /* Given a temporary HOME to isolate config */
+    char tmpdir[1024], path[1200];
+    snprintf(tmpdir, sizeof(tmpdir), "/tmp/yas_test_%d_perms", getpid());
+    TEST_MKDIR(tmpdir);
+    char old_home[1024];
+    getcwd(old_home, sizeof(old_home));
+    TEST_SETENV("HOME", tmpdir);
+
+    /* When saving last_dir */
+    CHECK_INT(cwd_save_last_dir("/some/test/path"), 0);
+
+    /* Then the config file has mode 0600 */
+    snprintf(path, sizeof(path), "%s/.config/yas/yas.cfg", tmpdir);
+    struct stat st;
+    CHECK_INT(stat(path, &st), 0);
+    CHECK_INT((st.st_mode & 0777) == 0600, 1);
+
+    /* Cleanup */
+    TEST_SETENV("HOME", old_home);
+}
+
+/* test_cwd_config_roundtrip_control_chars: newlines, CRs and backslashes are
+ * escaped in one config line and restored on load. */
+TEST(test_cwd_config_roundtrip_control_chars) {
+    /* Given a temporary HOME and a directory with control characters */
+    char tmpdir[1024];
+    snprintf(tmpdir, sizeof(tmpdir), "/tmp/yas_test_%d_control", getpid());
+    TEST_MKDIR(tmpdir);
+    char old_home[1024];
+    getcwd(old_home, sizeof(old_home));
+    TEST_SETENV("HOME", tmpdir);
+    const char *dir = "/tmp/yas_ctrl_\ndir\\with\rback\\slash";
+
+    /* When saving and loading it */
+    CHECK_INT(cwd_save_last_dir(dir), 0);
+    char loaded[1024];
+    CHECK_INT(cwd_load_last_dir(loaded, sizeof(loaded)), 0);
+
+    /* Then the value roundtrips exactly */
+    CHECK_STR(loaded, dir);
+
+    /* Cleanup */
+    TEST_SETENV("HOME", old_home);
+}
+
+/* test_cwd_config_loads_literal_escapes_without_marker: a config written by
+ * an older version keeps literal backslash escapes. */
+TEST(test_cwd_config_loads_literal_escapes_without_marker) {
+    /* Given a temporary HOME and a legacy config with a literal backslash-n */
+    char tmpdir[1024], path[1200];
+    snprintf(tmpdir, sizeof(tmpdir), "/tmp/yas_test_%d_legacy", getpid());
+    TEST_MKDIR(tmpdir);
+    char old_home[1024];
+    getcwd(old_home, sizeof(old_home));
+    TEST_SETENV("HOME", tmpdir);
+    snprintf(path, sizeof(path), "%s/.config/yas/yas.cfg", tmpdir);
+    CHECK_INT(cwd_ensure_config_dir(), 0);
+    FILE *f = fopen(path, "w");
+    CHECK(f != NULL);
+    if (f) {
+        fprintf(f, "last_dir_escaped=0\nlast_dir=/tmp/a\\nb\n");
+        fclose(f);
+    }
+
+    /* When loading last_dir */
+    char loaded[1024];
+    int rc = cwd_load_last_dir(loaded, sizeof(loaded));
+
+    /* Then the escape sequence is kept literal */
+    CHECK_INT(rc, 0);
+    CHECK_STR(loaded, "/tmp/a\\nb");
+
+    /* Cleanup */
+    TEST_SETENV("HOME", old_home);
+}
+
 /* test_cwd_win_size_roundtrip: save and load window size from config. */
 TEST(test_cwd_win_size_roundtrip) {
     /* Given a temporary HOME to isolate config */
@@ -288,6 +366,9 @@ int main(void) {
     RUN(test_cwd_restore_roundtrip);
     RUN(test_cwd_restore_failure);
     RUN(test_cwd_config_roundtrip);
+    RUN(test_cwd_save_last_dir_permissions);
+    RUN(test_cwd_config_roundtrip_control_chars);
+    RUN(test_cwd_config_loads_literal_escapes_without_marker);
     RUN(test_cwd_load_missing_config);
     RUN(test_cwd_save_last_dir_empty);
     RUN(test_cwd_win_size_roundtrip);

@@ -397,6 +397,7 @@ static void app_handle_mouse(App *app) {
 
     /* Only clicks inside the files list are handled. */
     WINDOW *w = view_window(&app->files.view);
+    if (!w) return;
     int by, bx, h, ww;
     getbegyx(w, by, bx);
     getmaxyx(w, h, ww);
@@ -423,7 +424,7 @@ static void app_handle_mouse(App *app) {
 static void app_handle_key(App *app, KeyAction action) {
     app_clear_error(app);
     int page = 1;
-    int inner = view_inner_height(&app->files.view);
+    int inner = app->fullscreen ? view_inner_height(&app->content.view) : view_inner_height(&app->files.view);
     if (inner > 0) page = inner;
 
     switch (action) {

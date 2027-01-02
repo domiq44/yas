@@ -147,6 +147,7 @@ app_run(dir)
 │   ├─ setlocale(LC_ALL, "")           // UTF-8 pour glyphes (scrollbar, hex)
 │   ├─ cwd_save(startdir)              // Sauvegarde répertoire lancement
 │   ├─ cible = argv[1] > last_dir(cfg) > "."
+│   │        // last_dir obsolète : si le chdir échoue, on repart sur "."
 │   ├─ chdir(cible) + getcwd(curdir)   // Échec -> stderr + EXIT_FAILURE
 │   ├─ keyconf_defaults + keyconf_load # Mapping touches (yas.cfg)
 │   ├─ dirlist_load(&dl, curdir)       // 0 = OK, -1 = erreur (arrêt si initial)

@@ -33,14 +33,37 @@ static void write_file(const char *path, const char *content) {
     }
 }
 
-/* make_fixture: create a temp HOME and a target directory with one file. */
-static void make_fixture(char *base, size_t base_sz, char *target, size_t target_sz, char *home,
-                         size_t home_sz) {
-    snprintf(base, base_sz, "/tmp/yas_test_app_XXXXXX");
-    if (!mkdtemp(base)) {
+/* make_tmpdir: create a temporary directory from a fixed prefix without a
+ * format-truncation warning when the destination size is only known at runtime. */
+static void make_tmpdir(char *base, size_t base_sz, const char *prefix) {
+    size_t n = strlen(prefix);
+    if (n >= base_sz) {
         base[0] = '\0';
         return;
     }
+    memcpy(base, prefix, n + 1);
+    if (!mkdtemp(base)) base[0] = '\0';
+}
+
+/* make_path: join base and a fixed suffix into dst, failing safely on a
+ * destination that is too small. */
+static void make_path(char *dst, size_t dst_sz, const char *base, const char *suffix) {
+    size_t n = strlen(base);
+    size_t m = strlen(suffix);
+    if (n + m + 2 > dst_sz) {
+        dst[0] = '\0';
+        return;
+    }
+    memcpy(dst, base, n);
+    dst[n] = '/';
+    memcpy(dst + n + 1, suffix, m + 1);
+}
+
+/* make_fixture: create a temp HOME and a target directory with one file. */
+static void make_fixture(char *base, size_t base_sz, char *target, size_t target_sz, char *home,
+                         size_t home_sz) {
+    make_tmpdir(base, base_sz, "/tmp/yas_test_app_XXXXXX");
+    if (!base[0]) return;
     snprintf(target, target_sz, "%s/docs", base);
     mkdir(target, 0700);
     snprintf(home, home_sz, "%s/home", base);
@@ -54,11 +77,8 @@ static void make_fixture(char *base, size_t base_sz, char *target, size_t target
 /* make_nav_fixture: create a temp HOME and a parent containing sub/ and a file. */
 static void make_nav_fixture(char *base, size_t base_sz, char *parent, size_t parent_sz, char *home,
                              size_t home_sz) {
-    snprintf(base, base_sz, "/tmp/yas_test_app_nav_XXXXXX");
-    if (!mkdtemp(base)) {
-        base[0] = '\0';
-        return;
-    }
+    make_tmpdir(base, base_sz, "/tmp/yas_test_app_nav_XXXXXX");
+    if (!base[0]) return;
     snprintf(parent, parent_sz, "%s", base);
     snprintf(home, home_sz, "%s/home", base);
     mkdir(home, 0700);
@@ -90,16 +110,13 @@ static void capture_refresh(const WINDOW *win) {
  * are directories, sorted so that the first one is the reload target. */
 static void make_reload_fail_fixture(char *base, size_t base_sz, char *parent, size_t parent_sz, char *sub,
                                      size_t sub_sz, char *home, size_t home_sz) {
-    snprintf(base, base_sz, "/tmp/yas_test_app_reload_XXXXXX");
-    if (!mkdtemp(base)) {
-        base[0] = '\0';
-        return;
-    }
-    snprintf(parent, parent_sz, "%s/parent", base);
+    make_tmpdir(base, base_sz, "/tmp/yas_test_app_reload_XXXXXX");
+    if (!base[0]) return;
+    make_path(parent, parent_sz, base, "parent");
     mkdir(parent, 0700);
-    snprintf(home, home_sz, "%s/home", base);
+    make_path(home, home_sz, base, "home");
     mkdir(home, 0700);
-    snprintf(sub, sub_sz, "%s/000sub", parent);
+    make_path(sub, sub_sz, parent, "000sub");
     mkdir(sub, 0700);
 
     char other[2048];
@@ -348,6 +365,8 @@ TEST(test_app_run_sort_fullscreen_help) {
 }
 
 static int g_fullscreen_seen;
+static int g_fullscreen_hello;
+static int g_fullscreen_ccc;
 
 static void capture_fullscreen_status(const WINDOW *win) {
     for (int row = 0; row < 24; row++) {
@@ -356,6 +375,22 @@ static void capture_fullscreen_status(const WINDOW *win) {
             g_fullscreen_seen = 1;
             return;
         }
+    }
+}
+
+static void capture_fullscreen_hello(const WINDOW *win) {
+    for (int row = 0; row < 24; row++) {
+        const char *line = ncurses_stub_window_line(win, row);
+        if (!line) continue;
+        if (strstr(line, "View Window")) g_fullscreen_seen = 1;
+        if (strstr(line, "hello")) g_fullscreen_hello = 1;
+    }
+}
+
+static void capture_fullscreen_ccc(const WINDOW *win) {
+    for (int row = 0; row < 24; row++) {
+        const char *line = ncurses_stub_window_line(win, row);
+        if (line && strstr(line, "ccc")) g_fullscreen_ccc = 1;
     }
 }
 
@@ -484,21 +519,31 @@ TEST(test_app_run_mouse_double_click_opens) {
     getcwd(oldcwd, sizeof oldcwd);
     TEST_SETENV("HOME", home);
     g_fullscreen_seen = 0;
+    g_fullscreen_hello = 0;
 
-    /* When double-clicking hello.txt and then leaving fullscreen/quitting */
+    /* Add a second file so hello.txt is not the only entry and can be
+     * double-clicked while a different entry is selected. */
+    char second[1024];
+    snprintf(second, sizeof second, "%s/second.txt", target);
+    write_file(second, "second\n");
+
+    /* When moving off hello.txt, double-clicking it, then leaving
+     * fullscreen/quitting */
     ncurses_stub_reset();
     ncurses_stub_set_size(80, 24);
-    ncurses_stub_set_refresh_callback(capture_fullscreen_status);
-    send_mouse_event(BUTTON1_DOUBLE_CLICKED, 2, 4);
+    ncurses_stub_set_refresh_callback(capture_fullscreen_hello);
+    ncurses_stub_simulate_getch('k');
+    send_mouse_event(BUTTON1_DOUBLE_CLICKED, 2, 2);
     ncurses_stub_simulate_getch('q');
     ncurses_stub_simulate_getch('q');
 
     int rc = app_run(target);
     ncurses_stub_set_refresh_callback(NULL);
 
-    /* Then the file opened fullscreen and the app exited cleanly */
+    /* Then hello.txt opened fullscreen and the app exited cleanly */
     CHECK_INT(rc, 0);
     CHECK(g_fullscreen_seen);
+    CHECK(g_fullscreen_hello);
     char *gc = getcwd(newcwd, sizeof newcwd);
     CHECK(gc != NULL);
     if (gc) CHECK_STR(gc, oldcwd);
@@ -643,6 +688,52 @@ TEST(test_app_run_navigate_reload_error) {
 #endif
 
 /* main: run all app tests, or skip explicitly on Windows. */
+/* test_app_run_arrow_keys_select_and_open: three DOWN keys then Enter open
+ * the third file in the fullscreen viewer. */
+TEST(test_app_run_arrow_keys_select_and_open) {
+    /* Given a temporary HOME and a directory with several files */
+    char base[256], target[256], home[256];
+    char oldcwd[1024], newcwd[1024];
+    make_fixture(base, sizeof base, target, sizeof target, home, sizeof home);
+    CHECK(base[0] != '\0');
+    if (!base[0]) return;
+
+    char path[1024];
+    snprintf(path, sizeof path, "%s/aaa.txt", target);
+    write_file(path, "aaa\n");
+    snprintf(path, sizeof path, "%s/bbb.txt", target);
+    write_file(path, "bbb\n");
+    snprintf(path, sizeof path, "%s/ccc.txt", target);
+    write_file(path, "ccc\n");
+
+    getcwd(oldcwd, sizeof oldcwd);
+    TEST_SETENV("HOME", home);
+    g_fullscreen_ccc = 0;
+
+    /* When moving down twice and opening the selection */
+    ncurses_stub_reset();
+    ncurses_stub_set_size(80, 24);
+    ncurses_stub_set_refresh_callback(capture_fullscreen_ccc);
+    ncurses_stub_simulate_getch(KEY_DOWN);
+    ncurses_stub_simulate_getch(KEY_DOWN);
+    ncurses_stub_simulate_getch(KEY_DOWN);
+    ncurses_stub_simulate_getch('\n');
+    ncurses_stub_simulate_getch('q');
+    ncurses_stub_simulate_getch('q');
+
+    int rc = app_run(target);
+    ncurses_stub_set_refresh_callback(NULL);
+
+    /* Then ccc.txt opened fullscreen and the app exited cleanly */
+    CHECK_INT(rc, 0);
+    CHECK(g_fullscreen_ccc);
+    char *gc = getcwd(newcwd, sizeof newcwd);
+    CHECK(gc != NULL);
+    if (gc) CHECK_STR(gc, oldcwd);
+
+    ncurses_stub_reset();
+}
+
 int main(void) {
 #if defined(_WIN32)
     printf("test_app: skipped on Windows (POSIX integration test)\n");
@@ -650,6 +741,7 @@ int main(void) {
 #else
     RUN(test_app_run_smoke);
     RUN(test_app_run_navigate_reload);
+    RUN(test_app_run_arrow_keys_select_and_open);
     RUN(test_app_run_esc_quits);
     RUN(test_app_run_sort_fullscreen_help);
     RUN(test_app_run_mouse_second_click_opens);

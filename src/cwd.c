@@ -64,6 +64,72 @@ int cwd_save(char *buf, size_t n) { return getcwd(buf, n) == NULL ? -1 : 0; }
 /* cwd_restore: change back to a previously saved working directory. */
 int cwd_restore(const char *buf) { return chdir(buf) == 0 ? 0 : -1; }
 
+/* cwd_has_control: true when dir contains a newline or carriage return. */
+static int cwd_has_control(const char *dir) { return strchr(dir, '\n') != NULL || strchr(dir, '\r') != NULL; }
+
+/* cwd_escape_dir: encode newlines, carriage returns and backslashes so the
+ * value stays on one config line; returns -1 when the escaped value does not
+ * fit in buf. */
+static int cwd_escape_dir(const char *src, char *buf, size_t n) {
+    size_t j = 0;
+    for (size_t i = 0; src[i] != '\0'; i++) {
+        char c = src[i];
+        if (c == '\\' || c == '\n' || c == '\r') {
+            if (j + 2 > n) return -1;
+            buf[j++] = '\\';
+            buf[j++] = (c == '\\') ? '\\' : (c == '\n' ? 'n' : 'r');
+        } else {
+            if (j + 1 > n) return -1;
+            buf[j++] = c;
+        }
+    }
+    if (j + 1 > n) return -1;
+    buf[j] = '\0';
+    return 0;
+}
+
+/* cwd_unescape_dir: decode the escapes written by cwd_escape_dir; unknown
+ * escapes are kept literally and the function returns -1 on truncation. */
+static int cwd_unescape_dir(const char *src, char *buf, size_t n) {
+    size_t j = 0;
+    for (size_t i = 0; src[i] != '\0'; i++) {
+        if (src[i] == '\\' && src[i + 1] != '\0') {
+            char out;
+            char c = src[++i];
+            if (c == 'n')
+                out = '\n';
+            else if (c == 'r')
+                out = '\r';
+            else if (c == '\\')
+                out = '\\';
+            else {
+                if (j + 2 > n) return -1;
+                buf[j++] = '\\';
+                buf[j++] = c;
+                continue;
+            }
+            if (j + 1 > n) return -1;
+            buf[j++] = out;
+        } else {
+            if (j + 1 > n) return -1;
+            buf[j++] = src[i];
+        }
+    }
+    if (j + 1 > n) return -1;
+    buf[j] = '\0';
+    return 0;
+}
+
+/* cwd_restrict_config_perms: make the config file owner-only on POSIX. */
+static int cwd_restrict_config_perms(const char *path) {
+#ifndef _WIN32
+    return chmod(path, 0600) == 0 ? 0 : -1;
+#else
+    (void)path;
+    return 0;
+#endif
+}
+
 /* cwd_load_last_dir: load last visited directory from config file. */
 int cwd_load_last_dir(char *buf, size_t n) {
     char path[1024];
@@ -73,21 +139,26 @@ int cwd_load_last_dir(char *buf, size_t n) {
     if (!f) return -1;
 
     char line[1024];
+    char value[1024];
     int found = 0;
+    int needs_unescape = 0;
     while (fgets(line, sizeof(line), f)) {
+        size_t len = strlen(line);
+        while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+            line[--len] = '\0';
         if (strncmp(line, "last_dir=", 9) == 0) {
-            char *val = line + 9;
-            val[strcspn(val, "\n")] = '\0';
-            if (*val) {
-                strncpy(buf, val, n - 1);
-                buf[n - 1] = '\0';
-                found = 1;
-            }
-            break;
+            snprintf(value, sizeof(value), "%s", line + 9);
+            found = 1;
+        } else if (strncmp(line, "last_dir_escaped=", 17) == 0) {
+            needs_unescape = line[17] == '1';
         }
     }
     fclose(f);
-    return found ? 0 : -1;
+    if (!found || value[0] == '\0') return -1;
+    if (needs_unescape) return cwd_unescape_dir(value, buf, n);
+    if (n == 0) return -1;
+    snprintf(buf, n, "%s", value);
+    return 0;
 }
 
 /* cwd_save_last_dir: save last visited directory to config file.
@@ -119,21 +190,31 @@ int cwd_save_last_dir(const char *dir) {
         fclose(f);
     }
 
+    char escaped[1024];
+    int needs_escape = cwd_has_control(dir);
+    if (needs_escape && cwd_escape_dir(dir, escaped, sizeof escaped) != 0) return -1;
+
     f = fopen(path, "w");
     if (!f) return -1;
 
     /* Reecrit toutes les lignes, en mettant a jour last_dir. */
     for (int i = 0; i < line_count; i++) {
+        if (strncmp(lines[i], "last_dir_escaped=", 17) == 0) continue;
         if (strncmp(lines[i], "last_dir=", 9) == 0) {
-            fprintf(f, "last_dir=%s\n", dir);
+            fprintf(f, "last_dir_escaped=%d\n", needs_escape ? 1 : 0);
+            fprintf(f, "last_dir=%s\n", needs_escape ? escaped : dir);
         } else {
             fprintf(f, "%s\n", lines[i]);
         }
     }
     /* Ajoute last_dir si absente. */
-    if (!has_dir) fprintf(f, "last_dir=%s\n", dir);
+    if (!has_dir) {
+        fprintf(f, "last_dir_escaped=%d\n", needs_escape ? 1 : 0);
+        fprintf(f, "last_dir=%s\n", needs_escape ? escaped : dir);
+    }
 
     fclose(f);
+    if (cwd_restrict_config_perms(path) != 0) return -1;
     return 0;
 #undef MAX_CFG_LINES
 }
@@ -241,6 +322,7 @@ int cwd_save_win_size(int rows, int cols) {
     if (!has_cols) fprintf(f, "last_cols=%d\n", cols);
 
     fclose(f);
+    if (cwd_restrict_config_perms(path) != 0) return -1;
     return 0;
 #undef MAX_CFG_LINES
 }
